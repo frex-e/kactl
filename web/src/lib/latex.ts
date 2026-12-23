@@ -1,5 +1,4 @@
 import katex from 'katex'
-import { memo, type ReactNode } from 'react'
 
 /** Maps a TeX `\<char>` text-mode escape to the character it prints. */
 const TEXT_ESCAPES: Record<string, string> = {
@@ -54,6 +53,7 @@ const MATH_ENVS = new Set([
 
 /** Undo LaTeX text-mode escapes written in KACTL headers (\&, \_, \#, …). */
 export function unescapeLatexText(src: string): string {
+  src = src.replace(/\\tilde(?![a-zA-Z])(?:\{\}|\s*)/g, '~')
   let out = ''
   for (let i = 0; i < src.length; i++) {
     if (src[i] === '\\' && i + 1 < src.length && src[i + 1] in TEXT_ESCAPES) {
@@ -81,7 +81,8 @@ const TEXT_CMDS: Record<string, [string, string]> = {
 
 function renderMath(tex: string, display: boolean): string {
   try {
-    return katex.renderToString(tex, {
+    // The notebook defines \\tilde as a standalone symbol, not an accent.
+    return katex.renderToString(tex.replace(/\\tilde(?![a-zA-Z])(?:\{\})?/g, '\\sim '), {
       displayMode: display,
       throwOnError: false,
       strict: 'ignore',
@@ -397,6 +398,12 @@ export function latexToHtml(src: string): string {
       if (cmdMatch) {
         const cmd = cmdMatch[1]
         let afterCmd = i + cmdMatch[0].length
+        if (cmd === 'tilde') {
+          out += '~'
+          i = afterCmd
+          while (/\s/.test(src[i] ?? '')) i++
+          continue
+        }
         if (cmd === 'includegraphics') {
           i = skipIncludeGraphics(src, afterCmd)
           continue
@@ -511,25 +518,6 @@ export function latexToHtml(src: string): string {
   return out
 }
 
-export const LatexText = memo(function LatexText({
-  text,
-  className,
-  as: Tag = 'div',
-}: {
-  text: string
-  className?: string
-  as?: 'div' | 'span' | 'p'
-}): ReactNode {
-  if (!text) return null
-  const html = latexToHtml(text)
-  return (
-    <Tag
-      className={className ? `latex-text ${className}` : 'latex-text'}
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  )
-})
-
 /** One-line preview: strip display math, keep short. */
 export function descriptionPreview(desc: string, max = 120): string {
   let s = desc.replace(/\\verb([^a-zA-Z\s])(.*?)\1/g, '$2')
@@ -542,6 +530,7 @@ export function descriptionPreview(desc: string, max = 120): string {
   // unwrapping `\texttt{...}` so nested `}` does not truncate the argument.
   s = s.replace(/\{\}/g, '')
   s = s.replace(/\\[a-zA-Z]+\*?\{([^}]*)\}/g, '$1')
+  s = s.replace(/\\tilde(?![a-zA-Z])\s*/g, '∼')
   s = s.replace(/\\[a-zA-Z]+\*?/g, '')
   s = unescapeLatexText(s)
   s = s.replace(/~/g, ' ')

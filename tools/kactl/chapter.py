@@ -24,7 +24,7 @@ CHAPTER_RE = re.compile(r"\\kactlchapter\{([^}]+)\}")
 IMPORT_RE = re.compile(r"^(\s*)%?\s*\\kactlimport(?:\[([^\]]*)\])?\{([^}]+)\}")
 HEADING_CMD_RE = re.compile(r"^\\(chapter|section|subsection|subsubsection)\*?")
 IMPORT_FILE_RE = re.compile(r"^\\import\{([^}]+)\}")
-INCLUDEGRAPHICS_RE = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}")
+INCLUDEGRAPHICS_RE = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}")
 BEGIN_MINIPAGE_RE = re.compile(r"\\begin\{minipage\}(?:\[[^\]]*\])?\{[^}]*\}")
 LANG_FLAG_RE = re.compile(r"-l\s*(\S+)")
 SLUG_STRIP_RE = re.compile(r"[^a-z0-9]+")
@@ -426,6 +426,8 @@ def parse_chapter_document(
             append_imported_tex(file_m.group(1))
             continue
 
+        if stripped.startswith(r"\myneedspace{"):
+            continue
         if stripped in {r"\appendix", r"\maketitle"}:
             continue
 

@@ -1,5 +1,5 @@
 import MiniSearch from 'minisearch'
-import { tokenizeIndexedText, type SearchRecord } from './search'
+import { filenameQuery, tokenizeIndexedText, type SearchRecord } from './search'
 
 const SEARCH_BOOST = { name: 4, title: 4, description: 2, searchText: 2 }
 
@@ -16,7 +16,8 @@ export function createSearchEngine(records: SearchRecord[]): MiniSearch<SearchRe
       tokenize: MiniSearch.getDefault('tokenize'),
       boost: { ...SEARCH_BOOST },
       prefix: true,
-      fuzzy: 0.15,
+      // A one-letter edit can otherwise turn "tree" into "true" in C++ bodies.
+      fuzzy: term => term.length >= 5 ? 0.15 : false,
       processTerm: (term) => term.toLowerCase(),
     },
   })
@@ -27,11 +28,13 @@ export function createSearchEngine(records: SearchRecord[]): MiniSearch<SearchRe
 export function searchDocument(engine: MiniSearch<SearchRecord>, query: string): string[] {
   const q = query.trim()
   if (!q) return []
+  const term = filenameQuery(q)
+  function exact(id: string) {
+    const file = id.split('/').pop()!.toLowerCase()
+    return file === term || file.replace(/\.\w+$/, '') === term
+  }
   return engine
-    .search(q, {
-      prefix: true,
-      fuzzy: 0.15,
-      boost: { ...SEARCH_BOOST },
-    })
+    .search(q, { combineWith: 'AND' })
     .map((hit) => String(hit.id))
+    .sort((a, b) => Number(exact(b)) - Number(exact(a)))
 }

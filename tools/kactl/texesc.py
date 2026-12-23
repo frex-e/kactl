@@ -18,8 +18,12 @@ def codeescape(text: str) -> str:
     text = text.replace("\n", "\\\\\n")
     text = text.replace("{", r"\{")
     text = text.replace("}", r"\}")
-    text = text.replace("^", r"\ensuremath{\hat{\;}}")
-    return escape(text)
+    text = text.replace("^", r"\caret{}")
+    # Preserve nested usage examples in the monospaced caption.
+    return "\n".join(
+        r"\ " * (len(line) - len(line.lstrip(" "))) + escape(line.lstrip(" "))
+        for line in text.split("\n")
+    )
 
 
 def ordoescape(text: str, esc: bool = True) -> str:

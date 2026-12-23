@@ -44,6 +44,28 @@ class TestSharedDocument(unittest.TestCase):
         self.assertEqual(web_snippets["contest/.vimrc"]["language"], "plaintext")
         self.assertEqual(web_snippets["contest/hash.sh"]["language"], "bash")
 
+    def test_web_keeps_diagrams_and_omits_layout_commands(self):
+        records = {s["id"]: s for s in self.payload["snippets"]}
+        self.assertEqual(records["geometry/ConvexHull.h"]["figure"], "ConvexHull")
+        prose = [b for b in self.payload["document"] if b["type"] == "prose"]
+        self.assertIn("sphericalCoordinates", [b.get("figure") for b in prose])
+        for block in prose:
+            self.assertNotIn(r"\myneedspace", block["latex"])
+
+    def test_usage_preserves_relative_indentation(self):
+        records = {s.id: s.processed for s in self.document.snippets}
+        snippets = {s["id"]: s for s in self.payload["snippets"]}
+        for name in ("geometry/SegmentIntersection.h", "geometry/lineIntersection.h"):
+            self.assertIn("\n  cout", snippets[name]["usage"])
+            self.assertIn(r"\ \ cout", listing_tex(records[name]))
+
+    def test_listing_checksums_vary_with_source(self):
+        records = {s.id: s.processed for s in self.document.snippets}
+        self.assertNotEqual(
+            records["contest/Input.h"].hash_prefix,
+            records["contest/Output.h"].hash_prefix,
+        )
+
     def test_pdf_adapter_uses_same_processed_snippet(self):
         record = next(
             snippet

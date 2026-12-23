@@ -32,34 +32,31 @@ export function toSearchRecords(data: SnippetIndex): SearchRecord[] {
     usage: s.usage,
     code: s.code,
   }))
-  let lastHeading = ''
+  let section: SearchRecord | undefined
   for (const block of data.document) {
-    if (block.type === 'heading') {
-      lastHeading = block.searchText || block.title
-      records.push({
-        id: block.id,
-        kind: 'heading',
-        chapter: block.chapter,
-        name: block.title,
-        title: block.title,
-        searchText: block.searchText,
-        description: '',
-        usage: '',
-        code: '',
-      })
-    } else if (block.type === 'prose') {
-      records.push({
-        id: block.id,
-        kind: 'prose',
-        chapter: block.chapter,
-        name: lastHeading || block.searchText.slice(0, 80),
-        title: lastHeading || 'Chapter text',
-        searchText: block.searchText,
-        description: block.searchText,
-        usage: '',
-        code: '',
-      })
+    if (block.type === 'snippet') {
+      section = undefined
+      continue
     }
+    // A heading and its following prose are one destination. Keep raw
+    // formula and table text searchable without using it as a preview.
+    if (block.type === 'prose' && section) {
+      section.searchText += ' ' + block.searchText
+      continue
+    }
+    const title = block.type === 'heading' ? block.title : block.searchText.slice(0, 80)
+    section = {
+      id: block.id,
+      kind: block.type,
+      chapter: block.chapter,
+      name: title,
+      title,
+      searchText: block.searchText,
+      description: '',
+      usage: '',
+      code: '',
+    }
+    records.push(section)
   }
   return records
 }
@@ -106,6 +103,7 @@ export function expandIndexedIdentifier(token: string): string[] {
     for (let j = i + 1; j < parts.length; j++) {
       acc += parts[j]
       terms.push(acc)
+      if (acc === 'SegmentTree') terms.push('SegTree')
     }
   }
   if (parts.length >= 3) {
@@ -123,4 +121,9 @@ export function tokenizeIndexedText(text: string, _fieldName?: string): string[]
     terms.push(...expandIndexedIdentifier(raw))
   }
   return terms
+}
+
+/** Compact spelling used to rank and emphasize matching filenames. */
+export function filenameQuery(query: string): string {
+  return query.toLowerCase().replace(/\s+/g, '').replace(/^segtree$/, 'segmenttree')
 }

@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
+import sys
+import textwrap
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 from . import REPO_ROOT
@@ -168,10 +173,22 @@ def resolve_syntax_language(filename: str, lang_flag: str | None = None) -> str:
     return SYNTAX_BY_EXT.get(ext_of(filename).lower(), "plaintext")
 
 
+@lru_cache(maxsize=1)
+def hash_preprocessor() -> str:
+    # Apple's cpp rejects -fpreprocessed, making every listing hash empty input.
+    if sys.platform == "darwin":
+        for version in (15, 14, 13):
+            cpp = shutil.which(f"cpp-{version}")
+            if cpp:
+                return cpp
+    return "cpp"
+
+
 def hash_source(code: str) -> str:
     script = REPO_ROOT / "content" / "contest" / "hash.sh"
     p = subprocess.Popen(
         ["sh", str(script)],
+        env={"CPP": hash_preprocessor(), **os.environ},
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         encoding="utf-8",
@@ -179,6 +196,15 @@ def hash_source(code: str) -> str:
     )
     hsh, _ = p.communicate(code)
     return hsh.split(None, 1)[0]
+
+
+def command_value(command: str, value: str) -> str:
+    if command != "Usage":
+        return value.lstrip()
+    # The first line may follow "Usage:" directly. Remove the comment margin
+    # from continuation lines while retaining indentation inside code examples.
+    first, _, rest = value.partition("\n")
+    return "\n".join(filter(None, (first, textwrap.dedent(rest).expandtabs(2)))).strip()
 
 
 def process_with_comments(
@@ -226,9 +252,9 @@ def process_with_comments(
 
         command = None
         value = ""
-        for cline in comment.split("\n"):
+        for raw_line in comment.split("\n"):
             allow_command = False
-            cline = cline.strip()
+            cline = raw_line.strip()
             if cline.startswith("*"):
                 cline = cline[1:].strip()
                 allow_command = True
@@ -244,15 +270,17 @@ def process_with_comments(
                 if command:
                     if command not in KNOWN_COMMANDS:
                         error = error + "Unknown command: " + command + ". "
-                    commands[command] = value.lstrip()
+                    commands[command] = command_value(command, value)
                 command = cline[:ind]
                 value = cline[ind + 1 :].strip()
             else:
+                if command == "Usage":
+                    cline = raw_line.lstrip()[1:] if allow_command else raw_line
                 value = value + "\n" + cline
         if command:
             if command not in KNOWN_COMMANDS:
                 error = error + "Unknown command: " + command + ". "
-            commands[command] = value.lstrip()
+            commands[command] = command_value(command, value)
     for rcommand in sorted(set(REQUIRED_COMMANDS) - set(commands)):
         error = error + "Missing command: " + rcommand + ". "
     if end >= 0:

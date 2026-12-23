@@ -8,6 +8,7 @@ export type Snippet = {
   name: string
   chapter: string
   language: 'cpp' | 'java' | 'python' | 'bash' | 'plaintext'
+  figure?: string
   description: string
   usage: string
   time: string
@@ -33,6 +34,7 @@ export type ProseBlock = {
   type: 'prose'
   id: string
   chapter: string
+  figure?: string
   latex: string
   searchText: string
 }

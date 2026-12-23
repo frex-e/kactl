@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import WEB_PUBLIC
 from .chapter import (
+    INCLUDEGRAPHICS_RE,
     resolve_include,
     strip_figures,
 )
@@ -51,6 +52,12 @@ def wrap_time(t: str) -> str:
     return wrap_ordo(t)
 
 
+def figure_fields(tex: str) -> dict[str, str]:
+    """Keep the diagram reference separately from the searchable text."""
+    match = INCLUDEGRAPHICS_RE.search(tex)
+    return {"figure": Path(match[1]).stem} if match else {}
+
+
 def snippet_json(
     snippet: Snippet,
     id_set: set[str],
@@ -67,6 +74,7 @@ def snippet_json(
         "name": processed.path.name,
         "chapter": snippet.chapter,
         "language": processed.syntax_lang,
+        **figure_fields(commands.get("Description", "")),
         "description": strip_figures(commands.get("Description", "")),
         "usage": commands.get("Usage", ""),
         "time": wrap_time(commands.get("Time", "")),
@@ -101,7 +109,10 @@ def document_payload(document: Document) -> dict:
             for chapter in document.chapters
         ],
         "snippets": snippets,
-        "document": document.blocks,
+        "document": [
+            {**block, **figure_fields(block["latex"])} if block["type"] == "prose" else block
+            for block in document.blocks
+        ],
     }
 
 

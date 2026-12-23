@@ -1,4 +1,4 @@
-/** Load latex.tsx through Vite SSR and check TeX text-mode rendering. */
+/** Load latex.ts through Vite SSR and check TeX text-mode rendering. */
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,12 +9,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const server = await createServer({
   configFile: path.join(root, 'vite.config.ts'),
   root,
-  server: { middlewareMode: true },
+  server: { middlewareMode: true, ws: false },
   appType: 'custom',
 })
 
 const { latexToHtml, descriptionPreview, unescapeLatexText } =
-  await server.ssrLoadModule('/src/lib/latex.tsx')
+  await server.ssrLoadModule('/src/lib/latex.ts')
 
 const spanningTrees = [
   'Create an $N\\times N$ matrix \\texttt{mat}, and for each edge $a \\rightarrow b \\in G$, do',
@@ -44,6 +44,12 @@ assert.equal(
 assert.equal(latexToHtml('/usr/lib/gcc/{*}/4.9/include/'), '/usr/lib/gcc/*/4.9/include/')
 assert.equal(unescapeLatexText('\\~user'), '~user')
 assert.equal(unescapeLatexText('a\\_b'), 'a_b')
+
+assert.equal(unescapeLatexText('ts.either(0, \\tilde3)'), 'ts.either(0, ~3)')
+assert.equal(latexToHtml('\\texttt{\\tilde{}x}'), '<code class="ltx-tt">~x</code>')
+assert.equal(latexToHtml('\\tilde\n3x faster'), '~3x faster')
+assert.match(latexToHtml('$\\tilde 1s$'), /∼/)
+assert.doesNotMatch(latexToHtml('$\\tilde 1s$'), /katex-error/)
 
 const preview = descriptionPreview(spanningTrees, 200)
 assert.match(preview, /mat\[a\]\[b\]--/)
