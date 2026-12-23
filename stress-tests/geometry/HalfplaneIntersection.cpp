@@ -40,6 +40,33 @@ void testEmpty() {
 	assert(halfPlaneInter(h).empty());
 }
 
+void testScaledParallel() {
+	vector<HP> h = {
+		HP({14,-45}, {-65,34}), // x+y <= -31
+		HP({75,-99}, {-84,60}), // x+y <= -24
+		HP({-100,-100}, {100,-100}),
+		HP({100,-100}, {100,100}),
+		HP({100,100}, {-100,100}),
+		HP({-100,100}, {-100,-100}),
+	};
+	vector<pp> expected = {{-100,-100},{69,-100},{-100,69}};
+	mt19937 rng(12345);
+	rep(it,0,100) {
+		shuffle(all(h), rng);
+		auto res = halfPlaneInter(h);
+		assert(sz(res) == 3);
+		assert(abs(polygonArea2(res) - 28561) < 1e-6);
+		checkPoly(h, res);
+		for (pp p : expected) {
+			double best = HP_INF;
+			for (pp q : res) best = min(best, abs(p-q));
+			assert(best < 1e-7);
+		}
+	}
+	// Equal non-integral products must cancel even with FMA.
+	assert(hpCross({0.1,0.1}, {0.3,0.3}) == 0);
+}
+
 void testPrecision() {
 	mt19937 rng(314159);
 	for (double side : {1e-7,1e-5,1.,1000.})
@@ -144,7 +171,7 @@ void testVsCutAndSample() {
 			} else if (!res.empty()) {
 				bool strictOut = false;
 				for (HP L : h)
-					if (crossp(L.d, p - L.s) < 1e-6)
+					if (hpCross(L.d, p-L.s) < 1e-6*abs(L.d))
 						strictOut = true;
 				if (!strictOut)
 					assert(inPolygon(res, p, true));
@@ -156,6 +183,7 @@ void testVsCutAndSample() {
 int main() {
 	testUnitSquare();
 	testEmpty();
+	testScaledParallel();
 	testPrecision();
 	testVsCutAndSample();
 	cout << "Tests passed!" << endl;

@@ -4,15 +4,14 @@
  * License: CC0
  * Source: https://github.com/caterpillow/cactl Dynacon.h
  * Description: Offline dynamic connectivity. Times are
- *  operation indices. \texttt{toggle} adds or deletes an
- *  undirected edge. \texttt{query} records a component-count
- *  query. \texttt{ans} returns answers in order.
+ *  zero-based query indices. \texttt{toggle} adds or deletes
+ *  an undirected edge. \texttt{query} records the component
+ *  count. \texttt{ans} returns answers in order.
  *  \texttt{add(l,r,e)} makes e active at times $[l,r)$:
- *  l included, r excluded. An edge is active from its
- *  insertion toggle up to, excluding, its deletion toggle.
- *  $q$ must be at least the number of \texttt{toggle}/
- *  \texttt{query} calls.
- * Time: $O(Q\log Q\log N)$
+ *  l included, r excluded. Only \texttt{query} advances time;
+ *  toggles affect the next query onward. $q$ must be at least
+ *  the number of \texttt{query} calls.
+ * Time: $O(Q\log Q\log N)$ for $Q$ total calls.
  * Status: stress-tested
  */
 #pragma once
@@ -35,14 +34,12 @@ struct DynCon {
 		}
 	}
 	void toggle(int u, int v) {
-		assert(t < q);
 		if (u > v) swap(u, v);
 		pii e{u, v};
 		if (eds.count(e)) {
 			add(eds[e], t, e);
 			eds.erase(e);
 		} else eds[e] = t;
-		++t;
 	}
 	void query() {
 		assert(t < q);

@@ -8,7 +8,7 @@ set smartcase
 set incsearch
 set hlsearch
 set mouse=a
-set clipboard=unnamed #plus
+set clipboard=unnamedplus
 
 " Select region and then type :Hash to hash your selection.
 " Useful for verifying that there aren't mistypes.

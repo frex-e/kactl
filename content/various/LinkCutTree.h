@@ -7,6 +7,15 @@
  *  Default path add + path sum.
  *  \texttt{query(u,v)} and \texttt{update(u,v,x)} use
  *  the path including both endpoint vertices u and v.
+ *  Path order is u to v; update offsets start at 0 at u.
+ *  Customize the types and filler functions at the top.
+ *  Hooks must take O(1). binop is associative with identity
+ *  id; rev reverses aggregates, leaving single values fixed.
+ *  def is one vertex's initial value; idU is the no-op tag
+ *  (U needs ==). mergeUpdate(a,b) applies a, then b.
+ *  Tags act on a sequence starting at offset 0. shiftUpdate
+ *  restricts a tag to a suffix; reverseUpdate reverses its
+ *  action on n values. Both must preserve tag composition.
  * Time: amortized $O(\log N)$
  * Status: stress-tested
  * Usage:
@@ -24,10 +33,20 @@ struct LinkCut {
 	static constexpr U idU = 0;
 	V binop(V a, V b) { return a + b; }
 	V rev(V a) { return a; } // non-commutative: reverse
-	V applyUpdate(U u, V v, int c) {
-		return v + u * c;
+	// Shift u's origin forward by k vertices along the path.
+	// The new segment's local index 0 was index k for u.
+	U shiftUpdate(U u, int /*k*/) { return u; }
+	// Reverse u's action on n consecutive path vertices.
+	// n is the same segment length passed to applyUpdate.
+	U reverseUpdate(U u, int /*n*/) { return u; }
+	// v aggregates n consecutive vertices on the updated path.
+	// Auxiliary subtrees are path segments; one vertex: n=1.
+	// rev(applyUpdate(u,v,n)) equals
+	// applyUpdate(reverseUpdate(u,n),rev(v),n).
+	V applyUpdate(U u, V v, int n) {
+		return v + u * n;
 	}
-	U mergeUpdate(U a, U b) { return a + b; }
+	U mergeUpdate(U a, U b) { return a + b; } // a then b
 	struct N {
 		int c[2] = {-1, -1}, p = -1, sz = 1;
 		int flip = 0; // reverse; keep
@@ -42,24 +61,30 @@ struct LinkCut {
 			(t[p].c[0] == x || t[p].c[1] == x);
 	}
 	V aggOf(int x) { return x<0 ? id : t[x].agg; }
+	int sizeOf(int x) { return x<0 ? 0 : t[x].sz; }
 	void pull(int x) { // path aggregate
 		int a = t[x].c[0], b = t[x].c[1];
-		t[x].sz = 1 + (a<0?0:t[a].sz) + (b<0?0:t[b].sz);
+		t[x].sz = 1 + sizeOf(a) + sizeOf(b);
 		t[x].agg = binop(binop(aggOf(a), t[x].val),
 			aggOf(b));
 	}
-	void apply(int x, U u) { // path add
-		t[x].val = applyUpdate(u, t[x].val, 1);
+	void apply(int x, U u) {
+		U at = shiftUpdate(u, sizeOf(t[x].c[0]));
+		t[x].val = applyUpdate(at, t[x].val, 1);
 		t[x].agg = applyUpdate(u, t[x].agg, t[x].sz);
 		t[x].lz = mergeUpdate(t[x].lz, u);
 	}
-	void pushFlip(int x) { // structural; not a value tag
-		if (!t[x].flip) return;
+	void flip(int x) {
 		swap(t[x].c[0], t[x].c[1]);
 		t[x].agg = rev(t[x].agg);
+		t[x].lz = reverseUpdate(t[x].lz, t[x].sz);
+		t[x].flip ^= 1;
+	}
+	void pushFlip(int x) {
+		if (!t[x].flip) return;
 		int a = t[x].c[0], b = t[x].c[1];
-		if (a>=0) t[a].flip ^= 1, t[a].agg = rev(t[a].agg);
-		if (b>=0) t[b].flip ^= 1, t[b].agg = rev(t[b].agg);
+		if (a>=0) flip(a);
+		if (b>=0) flip(b);
 		t[x].flip = 0;
 	}
 	void pushLazy(int x) { // skip if idU
@@ -67,7 +92,7 @@ struct LinkCut {
 		if (u == idU) return;
 		int a = t[x].c[0], b = t[x].c[1];
 		if (a>=0) apply(a, u);
-		if (b>=0) apply(b, u);
+		if (b>=0) apply(b, shiftUpdate(u, sizeOf(a) + 1));
 		t[x].lz = idU;
 	}
 	void push(int x) {
@@ -107,7 +132,7 @@ struct LinkCut {
 		splay(x);
 	}
 	void makeRoot(int x) { // evert; why this is unrooted
-		access(x); t[x].flip ^= 1;
+		access(x); flip(x);
 	}
 	int findRoot(int x) { // current evert; use connected
 		access(x);

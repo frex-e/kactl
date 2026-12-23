@@ -62,3 +62,34 @@ The 6-char hash is `content/contest/hash.sh`: `cpp -dD -P -fpreprocessed`, strip
 4. Add a stress test under `stress-tests/<chapter>/` when the algorithm is non-trivial (see [verify.md](verify.md)).
 5. If it is a local addition or replacement of upstream, update [fork.md](fork.md).
 6. Rebuild: `make kactl` or `make web-pdf` for the PDF (both run preprocess). The snippets site picks it up after `make preprocess` (or `npm run dev` / `npm run build`, whose `predev`/`prebuild` call that same Make target).
+
+## Bug review scope
+
+User clarification from the 2026-10-09 snippet review:
+
+- Look for algorithmic and implementation bugs on valid, non-degenerate inputs within the snippet's assumptions.
+- Treat a defined `inf` / `INF` sentinel as a stated bound.
+- Assume intermediate arithmetic fits the chosen types. Overflow alone is not a review finding, even if every input and the final answer fit. Callers choose suitable types and bounds.
+- Geometry callers should keep points near the origin relative to the size of the geometry, translating to a common local origin when needed. Large-translation floating-point cancellation is an accepted limitation; warn about it rather than automatically hardening every snippet.
+
+Accordingly, the review's overflow findings in `WeightedMatching.h`, `ModSum.h`, `TernarySearch.h`, and `ConstantIntervals.h` are outside the desired scope. Translation-related failures in `DelaunayTriangulation.h` and `PolyhedronVolume.h` are covered by the geometry warning, not queued for algorithm changes.
+
+### Dismissed findings and accepted limits
+
+Further user decisions from the 2026-10-09 review. Apply these in future reviews; do not reopen them without new evidence of a failure within the accepted assumptions.
+
+- **Fenwick tree size:** the user accepts a fixed binary-lifting bound. At their request, `FenwickTree.h` now starts at `1<<29` and documents `n < 2^30`. An array of `1<<25` long longs already uses 256 MiB; `1<<30` would use 8 GiB. Do not propose a dynamic starting power merely to support larger trees. The original failure near `2^26` is fixed by the increased bound.
+- **C++ Euclid negative inputs:** the user chose a documented restriction rather than support for negative inputs. `euclid.h` says exactly "Requires positive inputs." Negative-input failures are outside that contract. Use plain English; the user explicitly rejected "normalize negative residues" as wording.
+- **Java Euclid:** the user does not use it and chose exclusion from the PDF rather than an algorithm fix. Its import in `content/number-theory/chapter.tex` was already commented out. Keep it excluded; the negative-input bug remains in the unused source and is not queued for repair.
+- **Overflow, sentinel bounds, and translated geometry:** retain the exclusions above. These are accepted caller responsibilities, not unfinished fixes.
+
+The half-plane parallel-detection and BumpAllocator/SmallPtr null-offset findings were **accepted and fixed**, not dismissed. `HalfplaneIntersection.h` uses raw directions and compensated determinants; `BumpAllocator.h` asserts that the aligned offset is nonzero and documents reserved capacity. Regression tests cover both.
+
+### Allocator review fixes
+
+The two reproduced issues in `content/various/BumpAllocatorSTL.h` are fixed:
+
+- Allocator instances compare equal across rebound types, supporting `list::splice`, `list::merge`, and checked container swaps. C++20 derives `!=` from `==`.
+- Allocation aligns the absolute address, supporting over-aligned elements even when the arena base has only 16-byte alignment.
+
+Regression coverage lives in `stress-tests/various/BumpAllocatorSTL.cpp`. Arena capacity, including alignment padding, remains the caller's responsibility; deallocation does not reclaim space.

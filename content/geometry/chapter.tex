@@ -6,6 +6,12 @@ with \texttt{dd = double}. Use \texttt{real()} and
 \texttt{crossp}, and \texttt{orient} for predicates.
 Three-dimensional routines use \texttt{Point3D}.
 
+\textbf{Precision:} Keep points close to the origin relative
+to the size of the geometry. Large coordinate offsets can
+cause severe cancellation, especially in Delaunay lifting
+and polyhedron volumes. Translate all points by a common
+local origin when needed; callers handle this explicitly.
+
 \section{Geometric primitives}
 	\kactlimport{Point.h}
 	\kactlimport{lineDistance.h}

@@ -2,6 +2,9 @@
 
 Longer notes live in [`agents/`](agents/README.md) (content, tests, snippets site, fork vs upstream). Read those when the task needs more than the commands below.
 
+For snippet bug reviews, follow the [review scope and known issues](agents/content.md#bug-review-scope): valid non-degenerate inputs, defined `inf` bounds respected, and intermediate arithmetic assumed to fit. Large-translation geometry precision is a documented caller responsibility.
+Also read the [dismissed findings and accepted limits](agents/content.md#dismissed-findings-and-accepted-limits) before reopening earlier review findings.
+
 ## Cursor Cloud specific instructions
 
 This repo is a **build/test project, not a service**. There is

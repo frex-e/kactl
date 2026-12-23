@@ -33,7 +33,7 @@ Compile/test scripts prefer `g++-15` via [doc/scripts/cxx.sh](../doc/scripts/cxx
 
 **Suffix array.** Same SA/LCP algorithm as upstream, plus rank, RMQ, `getLCP`, `cmpSubstr`. Construction and substring comparisons use unsigned byte order. Stress test covers the extras and nonzero bytes through 255.
 
-**Offline dynamic connectivity.** [content/data-structures/OfflineDynamicConnectivity.h](../content/data-structures/OfflineDynamicConnectivity.h) is sequential: `toggle(u, v)` adds or deletes an undirected edge, `query()` records a component-count snapshot, `ans()` returns answers. $q$ is an upper bound on the number of `toggle`/`query` calls.
+**Offline dynamic connectivity.** [content/data-structures/OfflineDynamicConnectivity.h](../content/data-structures/OfflineDynamicConnectivity.h) is sequential: `toggle(u, v)` adds or deletes an undirected edge, `query()` records a component-count snapshot, `ans()` returns answers. Only `query()` advances time; times (including `add(l,r,e)` bounds) are zero-based query indices. $q$ is an upper bound on the number of `query` calls.
 
 **Binary trie.** [content/various/BinaryTrie.h](../content/various/BinaryTrie.h) is a pointer trie with set insert/erase, multiset `insert<1>`, XOR-min/max, XOR-count, lazy XOR-all, mex, `each`, and merge. `count(x)` counts copies of a value after lazy XOR-all. `countLG<0>(xr, k)` counts values with `(value ^ xr) < k`; `countLG<1>(xr, k)` counts those with `(value ^ xr) > k`. XOR queries (`minxor`/`maxxor`/`countLG`/`mex`) take `xr` (default 0). `each(f)` calls `f(x, cnt)` for each stored value. `merge` is set-union (so `cnt`/`mex` stay unique after overlapping `insert`s) and destroys the other trie (safe to delete); `merge<1>` adds multiplicities from `insert<1>`. Values are in $[0,2^{30})$.
 
@@ -47,6 +47,7 @@ When porting an upstream patch, rebase it onto these APIs rather than overwritin
 
 | File | What |
 |---|---|
+| `content/contest/interactor.sh` | interactive judge/solution runner with timeouts and exit-code reporting; unchanged from [cactl](https://github.com/caterpillow/cactl/blob/cfb8a8b366367d320c5e2125db7bebf0c90d2544/content/contest/interactor.sh) |
 | `content/data-structures/CartesianTree.h` | linear min Cartesian tree; parent/left/right indices, leftmost tie-breaking |
 | `content/data-structures/Rope.h` | GNU rope API reference: editable sequences, shared snapshots, substring and concatenation |
 | `content/data-structures/WaveletTree.h` | static range kth, countLess, and value-range count; compressed signed int values, half-open bounds, 64-bit thresholds |
@@ -79,7 +80,7 @@ When porting an upstream patch, rebase it onto these APIs rather than overwritin
 | `content/data-structures/StaticRangeQuery.h` | disjoint sparse table, any associative op |
 | `content/various/SegmentTreeBeats.h` | range chmin/chmax/add + sum/min/max (USACO Guide) |
 | `content/various/SparseSegmentTree2d.h` | online sparse 2D tree: point assignment, half-open rectangle queries, customizable commutative aggregate |
-| `content/various/LinkCutTree.h` | moved from graph; unrooted path lazy via `binop`/`rev`/`applyUpdate`/`mergeUpdate` (default add+sum) |
+| `content/various/LinkCutTree.h` | moved from graph; one `LinkCut` struct with editable aggregate and lazy hooks (default add+sum), including tag shift/reversal for directed, position-dependent updates |
 | `content/data-structures/MonotonicMap.h` | prefix/suffix min/max with insertions (monotonic map) |
 | `content/graph/Blossom.h` | Gabow--Edmonds matching (ei1333 / LC), 0-indexed |
 | `content/graph/DominatorTree.h` | Lengauer--Tarjan dominator tree (from cactl / Benq); runtime $n$, ctor takes adj+root |
@@ -107,6 +108,9 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 
 | File | What |
 |---|---|
+| `content/various/BumpAllocator.h` | aligns the backing buffer and each allocation to `max_align_t`; checks the reserved SmallPtr null offset after alignment |
+| `content/data-structures/FenwickTree.h` | binary lifting starts at `1<<29`; documents the `n < 2^30` search limit |
+| `content/various/BumpAllocatorSTL.h` | allocator equality across rebound types; absolute-address alignment for over-aligned elements |
 | `content/math/chapter.tex` | mathematical constants (pi, e, tau, square roots, logs, golden ratio, Euler--Mascheroni); C++20 names and precision, angle/log conversions, harmonic estimate |
 | `content/number-theory/ModPow.h` | explicit runtime modulus or `modpow<mod>(b, e)` for a compile-time modulus (default 10^9+7); shared by NTT and modular square root without a global modulus |
 | `content/numerical/NumberTheoreticTransform.h` | shared modular exponentiation; convolution uses the smallest sufficient power-of-two transform, including at the $2^{23}$ coefficient limit |
@@ -128,7 +132,8 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 | `content/geometry/chapter.tex` | half-plane intersection; remaining upstream snippets in the PDF (`LineProjectionReflection`, `CircleLine`, `PolygonUnion`, `ManhattanMST`, `DelaunayTriangulation`); geometry is last before appendix |
 | `content/geometry/*.h` | double coordinates and free predicates; `arg` macro removed |
 | `content/geometry/PolygonArea.h`, `PolygonCenter.h` | local coordinates avoid cancellation after large translations |
-| `content/geometry/HalfplaneIntersection.h` | unit directions, local line intersections, distance tolerance; retains small polygons and near-parallel boundaries |
+| `content/geometry/HalfplaneIntersection.h` | raw directions and compensated determinants preserve parallelism; local line intersections and distance tolerance retain small polygons and near-parallel boundaries |
+| `content/number-theory/euclid.h` | documents that inputs must be positive |
 | `content/geometry/sphericalDistance.h` | chord/sum `atan2` formula preserves accuracy near coincident and antipodal points |
 | `content/numerical/PolyRoots.h` | distinct repeated roots, compensated Horner evaluation, constant/trailing-zero handling, and bisection to floating-point precision |
 | `content/numerical/GoldenSectionSearch.h` | stops when rounding prevents further subdivision; documents the precision limit |
@@ -160,6 +165,7 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 - `stress-tests/graph/HLD.cpp` no longer calls `tree->set` (defaults are 0)
 - `stress-tests/graph/Dinic2.cpp`: brute min-cut and Dinic comparisons, residual pairs and conservation, self-loops, reverse/parallel edges, flow limits, capacity edits, and 64-bit capacities
 - `stress-tests/various/LinkCutTree.cpp` covers link/cut connectivity plus path sum/add, point set, and rooted LCA
+- `stress-tests/various/LinkCutTreeHooks.cpp` checks noncommutative weighted path aggregates and position-dependent affine tags against a naive forest, including reversed updates, assignment/composition, rerooting, link/cut, point set, and LCA
 - New stress tests: SparseLazySegmentTree, LiChao, MonotonicCHT, BinaryTrie, KnuthDP, XORBasis, RREF, QuadRoots, LinearSieve, Mobius, HalfplaneIntersection, Centroid, PersistentSegmentTree, FloorBlocks, OfflineDynamicConnectivity, StaticRangeQuery, MonotonicMap, Blossom, SegmentTreeBeats, DominatorTree, SteinerTree, PrimitiveRoot, Yen
 - `stress-tests/strings/SuffixArray.cpp` also checks rank, `getLCP`, and `cmpSubstr`, including nonzero bytes through 255 and bounded substring comparisons
 

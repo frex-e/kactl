@@ -20,19 +20,28 @@
 
 const double HP_EPS = 1e-9, HP_INF = 1e9;
 
+// Compensated determinant: preserve exact parallelism.
+double hpCross(pp a, pp b) {
+	double p = a.imag() * b.real();
+	return fma(a.real(), b.imag(), -p) +
+		fma(-a.imag(), b.real(), p);
+}
+
 struct HP {
 	pp s, e, d;
 	double ang;
 	HP() {}
-	HP(pp a, pp b) : s(a), e(b), d((b-a)/abs(b-a)),
+	HP(pp a, pp b) : s(a), e(b), d(b-a),
 		ang(arg(d)) {}
-	bool out(pp p) { return crossp(d, p - s) < -HP_EPS; }
+	bool out(pp p) {
+		return hpCross(d, p-s) < -HP_EPS * abs(d);
+	}
 	bool operator<(HP o) const { return ang < o.ang; }
 };
 
 pp hpI(HP a, HP b) {
-	return a.s + a.d * (crossp(b.s-a.s, b.d) /
-		crossp(a.d, b.d));
+	return a.s + a.d * (hpCross(b.s-a.s, b.d) /
+		hpCross(a.d, b.d));
 }
 
 vector<pp> halfPlaneInter(vector<HP> h) {
@@ -48,8 +57,7 @@ vector<pp> halfPlaneInter(vector<HP> h) {
 		while (sz(dq) > 1 && L.out(hpI(dq[0], dq[1])))
 			dq.pop_front();
 		if (!dq.empty() &&
-			(L.d == dq.back().d || L.d == -dq.back().d ||
-			crossp(L.d, dq.back().d) == 0)) {
+			hpCross(L.d, dq.back().d) == 0) {
 			if (dotp(L.d, dq.back().d) < 0) return {};
 			if (L.out(dq.back().s)) dq.pop_back();
 			else continue;

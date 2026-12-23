@@ -206,12 +206,13 @@ class TestChapterParse(unittest.TestCase):
         self.assertEqual(preprocess(), 0)
         seed = (BUILD / "header.tmp.seed").read_text(encoding="utf-8").splitlines()
         self.assertEqual(
-            seed[:6],
+            seed[:7],
             [
                 "template.cpp",
                 ".bashrc",
                 ".vimrc",
                 "hash.sh",
+                "interactor.sh",
                 "troubleshoot.txt",
                 "Random.h",
             ],

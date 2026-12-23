@@ -10,6 +10,7 @@
  *  \texttt{lower\_bound(sum)} finds the first index pos
  *  whose inclusive prefix $[0,pos]$ sums to at least sum;
  *  returns $n$ if absent, or $-1$ if $\texttt{sum}\le0$.
+ *  Requires $n < 2^{30}$ for \texttt{lower\_bound}.
  * Time: Both operations are $O(\log N)$.
  * Status: Stress-tested
  */
@@ -30,7 +31,7 @@ struct FT {
 		// Returns n if no sum is >= sum, or -1 if empty sum is.
 		if (sum <= 0) return -1;
 		int pos = 0;
-		for (int pw = 1 << 25; pw; pw >>= 1) {
+		for (int pw = 1 << 29; pw; pw >>= 1) {
 			if (pos + pw <= sz(s) && s[pos + pw-1] < sum)
 				pos += pw, sum -= s[pos-1];
 		}
