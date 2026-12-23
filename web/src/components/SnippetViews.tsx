@@ -3,8 +3,7 @@ import { DocumentLink } from './DocumentLink'
 import { Icon } from './Icon'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { Snippet } from '../lib/types'
-import { LatexText } from './LatexText'
-import { unescapeLatexText } from '../lib/latex'
+import { RichText } from './RichText'
 import { copyText, formatSnippetBundle, orderWithDependencies } from '../lib/copy'
 
 function Code({ snippet }: { snippet: Snippet }) {
@@ -72,10 +71,10 @@ export const SnippetDetail = memo(function SnippetDetail({ snippet, byId }: {
       </header>
       {!snippet.includedInPdf && <small>Excluded from PDF</small>}
       {snippet.figure && <Diagram name={snippet.figure} />}
-      <LatexText text={description} />
-      {time && <div><b>Time </b><LatexText text={time} as="span" /></div>}
-      {memory && <div><b>Memory </b><LatexText text={memory} as="span" /></div>}
-      {usage && <><b>Usage</b><pre>{unescapeLatexText(usage)}</pre></>}
+      <RichText content={description} />
+      <RichText label="Time" content={time} />
+      <RichText label="Memory" content={memory} />
+      {usage && <div className="usage"><b>Usage</b><pre>{usage}</pre></div>}
       {!!dependencies.length && <div>
         <b>Dependencies </b>
         {dependencies.map(id => <DocumentLink key={id} to={id}>{byId.get(id)?.name ?? id} </DocumentLink>)}

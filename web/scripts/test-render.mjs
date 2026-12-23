@@ -7,19 +7,21 @@ import { createServer } from 'vite'
 
 const server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
 try {
-  const { latexToHtml, unescapeLatexText } = await server.ssrLoadModule('/src/lib/latex.ts')
   const { highlightCode } = await server.ssrLoadModule('/src/lib/highlight.ts')
-  const { Diagram } = await server.ssrLoadModule('/src/components/Diagram.tsx')
-  const { SnippetDetail } = await server.ssrLoadModule('/src/components/SnippetViews.tsx')
+  const { DocumentView } = await server.ssrLoadModule('/src/components/DocumentView.tsx')
   const data = JSON.parse(await readFile(new URL('../public/snippets.json', import.meta.url), 'utf8'))
   const byId = new Map(data.snippets.map(s => [s.id, s]))
-  for (const snippet of data.snippets) {
-    const html = renderToStaticMarkup(createElement(SnippetDetail, { snippet, byId }))
-    const hasCode = !!snippet.code.trim()
-    assert.equal(html.includes('class="source"'), hasCode, snippet.id)
-    assert.equal(html.includes('class="copy-actions"'), hasCode, snippet.id)
-  }
-  for (const entry of [...data.document, ...data.snippets]) {
+  for (const block of data.document) {
+    const entry = block.type === 'snippet' ? byId.get(block.id) : block
+    const html = renderToStaticMarkup(createElement(DocumentView, { blocks: [block], byId }))
+    assert(html.includes('data-doc-id="' + block.id + '"'), block.id)
+    assert.equal(html.includes('class="source"'), !!entry.code?.trim(), block.id)
+    assert.equal(html.includes('class="copy-actions"'), !!entry.code?.trim(), block.id)
+    assert.doesNotMatch(html, /<p>\s*<\/p>/, block.id)
+    // Literal code may contain TeX syntax. Only check visible prose for leaked commands.
+    const prose = html.replace(/<(pre|code|math)\b[^>]*>[\s\S]*?<\/\1>/g, '')
+    assert.doesNotMatch(prose, /katex-error|#cc0000|\[object Object\]/, block.id)
+    assert.doesNotMatch(prose, /\\(?:tilde|texttt|begin\{|end\{|includegraphics|baselineskip)/, block.id)
     if (entry.code) {
       const plain = highlightCode(entry.code, entry.language)
         .replace(/<[^>]*>/g, '')
@@ -28,18 +30,10 @@ try {
       assert.equal(plain, entry.code, entry.id)
     }
     if (entry.figure) {
-      const image = renderToStaticMarkup(createElement(Diagram, { name: entry.figure }))
-      assert.match(image, /<img [^>]*src="[^"]+"/, entry.id)
-      assert.match(image, /alt="[^"]+"/, entry.id)
-      assert(!image.includes(`alt="${entry.figure}"`), entry.id)
+      assert.match(html, /<img [^>]*src="[^"]+"/, entry.id)
+      assert.match(html, /alt="[^"]+"/, entry.id)
+      assert(!html.includes('alt="' + entry.figure + '"'), entry.id)
     }
-    for (const text of [entry.latex, entry.title, entry.description, entry.time, entry.memory]) {
-      if (!text) continue
-      const html = latexToHtml(text)
-      assert.doesNotMatch(html, /katex-error|#cc0000|\\baselineskip/, entry.id)
-      assert.doesNotMatch(html.replace(/<math[\s\S]*?<\/math>/g, ''), /\\tilde/, entry.id)
-    }
-    if (entry.usage) assert.doesNotMatch(unescapeLatexText(entry.usage), /\\tilde/, entry.id)
   }
   console.log(`Rendered ${data.snippets.length} snippets and ${data.document.length} document blocks`)
 } finally {

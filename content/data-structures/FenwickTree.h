@@ -7,10 +7,10 @@
  *  \texttt{query(pos)} sums $[0,pos)$: 0 included,
  *  pos excluded. Updates add the difference between the
  *  old and new value. With nonnegative values,
- *  \texttt{lower\_bound(sum)} finds the first index pos
+ *  `lower_bound(sum)` finds the first index pos
  *  whose inclusive prefix $[0,pos]$ sums to at least sum;
  *  returns $n$ if absent, or $-1$ if $\texttt{sum}\le0$.
- *  Requires $n < 2^{30}$ for \texttt{lower\_bound}.
+ *  Requires $n < 2^{30}$ for `lower_bound`.
  * Time: Both operations are $O(\log N)$.
  * Status: Stress-tested
  */

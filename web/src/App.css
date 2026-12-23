@@ -79,8 +79,10 @@ kbd { border: 1px solid var(--line); padding: 0 6px; border-radius: 3px; backgro
 #results h2 small { font-weight: normal }
 #results p { margin: 12px; color: var(--muted) }
 #results a { padding: 8px 12px; overflow-wrap: anywhere; font: 13px/1.5 var(--mono) }
-#results a small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+.preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden; font: 13px/1.4 'Helvetica Neue', Arial, sans-serif; margin-top: 3px }
+.preview code { font: .95em var(--mono) }
+.preview .katex { font-size: 1.1em }
 #results mark { background: transparent; color: var(--blue); font-weight: bold }
 #results [aria-current] { background: var(--selected); box-shadow: inset 3px 0 var(--blue) }
 .app:has(.search input:focus) #results [data-focused=true] { outline: 1px solid var(--blue); outline-offset: -1px }
@@ -88,7 +90,7 @@ kbd { border: 1px solid var(--line); padding: 0 6px; border-radius: 3px; backgro
 /* Contents */
 aside { border-right: 1px solid var(--line); background: var(--paper); min-height: 0 }
 nav, main { overflow-y: auto; height: 100%; overscroll-behavior: contain }
-nav { padding: 28px 16px 36px 12px }
+nav { padding: 28px 10px 36px 12px; scroll-padding-block: 16px }
 .nav-title { text-transform: uppercase; font-size: 12px; font-weight: bold; letter-spacing: 1.3px; margin: 0 12px 12px }
 nav a { display: block; color: inherit; border-radius: 3px }
 nav a:hover, .brand:hover { text-decoration: none }
@@ -99,8 +101,8 @@ nav a:hover, .brand:hover { text-decoration: none }
 .chapter svg { margin-left: auto; width: 14px; color: var(--muted) }
 .chapter[data-current=true] { font-weight: bold; color: var(--blue) }
 .chapter button[aria-expanded=true] svg { transform: rotate(90deg) }
-.outline { margin: 2px 0 8px 19px; border-left: 1px solid var(--line) }
-.outline a { padding: 5px 8px 5px 21px; font: 13px/20px var(--mono); overflow-wrap: anywhere }
+.outline { margin: 2px 0 8px 13px; border-left: 1px solid var(--line) }
+.outline a { padding: 5px 4px 5px 15px; font: 13px/20px var(--mono); overflow-wrap: anywhere }
 .outline strong { font: 600 14px Arial }
 .outline [aria-current] { background: var(--selected); color: var(--blue); box-shadow: -2px 0 var(--blue) }
 .filters { border-top: 1px solid var(--line); margin: 16px 12px; padding-top: 15px; font-size: 14px }
@@ -127,10 +129,13 @@ article h2 a:hover { color: var(--blue); text-decoration: none }
 .copy span { display: block; text-align: center; min-width: 44px }
 .copy span::before { content: attr(data-label); visibility: hidden; display: block; height: 0 }
 article > div, .doc-prose { margin-bottom: 10px }
+article > .rich-text { margin-bottom: 4px }
 .next { display: block; text-align: right; border-top: 1px solid var(--line); padding: 18px 0 36px }
-pre, code { font: 14px/1.6 var(--mono); tab-size: 4 }
+pre, code { font: 14px/1.6 var(--mono); tab-size: 2 }
 pre { overflow: auto; padding: 14px 18px; background: var(--soft); border: 1px solid var(--line); border-radius: 4px; margin: 12px 0 }
-.source { display: flex; clear: both }
+.usage, .source { clear: both }
+.usage pre { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere }
+.source { display: flex; --surface: var(--soft) }
 .source > span { flex: none; text-align: right; color: var(--muted); opacity: .75; user-select: none; min-width: 2ch; margin-right: 20px }
 /* Syntax colors share the same roles in both themes. */
 .hljs-keyword, .hljs-selector-tag { color: light-dark(#b32146, #ff879e) }
@@ -142,52 +147,63 @@ pre { overflow: auto; padding: 14px 18px; background: var(--soft); border: 1px s
 .hljs-number, .hljs-literal { color: light-dark(#b04909, #ffae74) }
 .hljs-comment { color: var(--muted); font-style: italic }
 
-/* Keep wide equations scrollable from their first character on small screens. */
-div.latex-text, .katex-display { overflow-x: auto; padding-block: 2px }
-.katex-display > .katex { width: max-content; min-width: 100% }
-article > div:has(> .latex-text) { overflow-x: auto }
+/* Scroll only the paragraph, equation or table that exceeds the available width. */
+.rich-text { --surface: var(--paper) }
+.rich-text p, .rich-text ul, .rich-text .katex-display { margin: 0 }
+.rich-text > :not(:first-child) { margin-top: .25em }
+/* Move an inline formula to the next line as a unit when it fits there. */
+.rich-text p .katex { display: inline-block; max-width: 100%; padding-block: .14em }
+/* Leave room for the outlying ascenders and descenders of stacked fractions. */
+.rich-text p, .rich-text .katex-display, .table-scroll { overflow: auto hidden; padding-block: 7px }
+.rich-text .katex-display > .katex { width: max-content; min-width: 100% }
+/* The local covers hide each edge shadow at its scroll limit, both when content fits. */
+.source, .rich-text p, .rich-text .katex-display, .table-scroll {
+  background:
+    linear-gradient(to right, var(--surface) 50%, transparent) left / 24px 100% local no-repeat,
+    linear-gradient(to left, var(--surface) 50%, transparent) right / 24px 100% local no-repeat,
+    linear-gradient(to right, var(--line), transparent) left / 12px 100% no-repeat,
+    linear-gradient(to left, var(--line), transparent) right / 12px 100% no-repeat,
+    var(--surface);
+}
+.rich-text code { white-space: pre-wrap; background: var(--soft); border-radius: 3px; padding-inline: .15em }
+.rich-text small { font-size: .82em; color: inherit }
+.rich-text ul { padding-left: 1.2em }
+.rich-text li + li { margin-top: .25em }
+.rich-text table {
+  border-collapse: collapse;
+  white-space: nowrap;
+  margin-inline: auto;
+  font-size: .92em;
+  font-variant-numeric: tabular-nums;
+}
+.rich-text :is(th, td) { padding: .24em .65em; vertical-align: baseline; text-align: left }
+.rich-text th { white-space: normal; vertical-align: bottom; border-bottom: 1px solid var(--line) }
 .diagram { display: block; margin: 12px auto }
 article .diagram { float: right; width: 110px; height: auto; margin: 0 0 12px 20px }
 [data-theme=dark] .diagram { filter: invert(1); mix-blend-mode: screen }
 @media (max-width: 540px) {
   article .diagram { float: none; margin: 12px auto }
-}
-.ltx-small { font-size: .82em }
-.ltx-verb { white-space: pre-wrap }
-.ltx-list {
-  margin: 0.4rem 0 0.6rem;
-  padding-left: 1.2rem;
+  .rich-text table { font-size: .86em }
+  .rich-text :is(th, td) { padding-inline: .3em }
+  .rich-text table code { font-size: 1em }
+  .rich-text .katex { font-size: 1.1em }
 }
 
-.ltx-list li {
-  margin: 0.2rem 0;
-}
-
-.ltx-table {
-  border-collapse: collapse;
-  white-space: nowrap;
-  margin: 0.55rem auto;
-  font-size: 0.86rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.ltx-table td {
-  padding: 0.12rem 0.45rem;
-  vertical-align: baseline;
-}
-
-.ltx-table tr.ltx-rule td {
-  border-top: 1px solid var(--line);
-}
-
-.ltx-center {
-  overflow-x: auto;
-}
-
-@media (max-width: 850px) {
+/* Leave room for a full 63-character listing beside the contents. */
+@media (max-width: 980px) {
   .app { grid-template: 56px minmax(0, 1fr) / minmax(0, 1fr) }
+  .brand { width: auto; margin: 0 32px 0 8px }
+  .mobile { display: flex }
+  aside { display: none }
+  aside.open { display: block; position: absolute; inset: 56px auto 0 0; width: min(320px, 90vw); z-index: 2 }
+  .backdrop { position: absolute; inset: 56px 0 0; z-index: 1; border-radius: 0 }
+  .backdrop, .backdrop:hover { background: #0004 }
+  .chapter a, .outline a { padding-block: 10px }
+}
+
+@media (max-width: 700px) {
   .masthead { padding: 0 8px }
-  .brand { width: auto; font-size: 18px; margin: 0 12px 0 4px }
+  .brand { font-size: 18px; margin: 0 12px 0 4px }
   .brand svg, kbd, .pdf span { display: none }
   .pdf { margin: 0 4px 0 10px }
   .search { flex: 1; min-width: 0; gap: 2px; position: static }
@@ -196,18 +212,11 @@ article .diagram { float: right; width: 110px; height: auto; margin: 0 0 12px 20
   .search:has(input:placeholder-shown)::after { content: "Search"; position: absolute; margin-left: 26px; pointer-events: none }
   .masthead:has(.search[data-searching=true]) :is(.brand, .pdf) { display: none }
   .masthead:has(.search[data-searching=true]) > button:last-child { display: none }
-  .mobile { display: flex }
-  aside { display: none }
-  aside.open { display: block; position: absolute; inset: 56px auto 0 0; width: min(320px, 90vw); z-index: 2 }
-  .backdrop { position: absolute; inset: 56px 0 0; z-index: 1; border-radius: 0 }
-  .backdrop, .backdrop:hover { background: #0004 }
-  .chapter a, .outline a { padding-block: 10px }
   main { padding: 22px 16px 0 }
   .doc-h1 { font-size: 28px }
   .doc-h1 small { margin-left: 0 }
-  article h2 { font-size: 17px }
+  article h2 { font-size: clamp(16px, 5vw, 17px) }
   .copy { padding-block: 7px }
   pre { padding: 12px 8px }
-  pre:not(.source) { white-space: pre-wrap; overflow-wrap: anywhere }
   .source > span { margin-right: 12px }
 }

@@ -1,30 +1,106 @@
-# Building KACTL
+# Authoring and building KACTL
 
-Use the Makefile from the repo root (`make help`). Agent-oriented notes: `agents/verify.md`.
+Edit files under `content/`. The Python preprocessor reads each chapter and
+its snippets into a single ordered document. It generates chapter TeX for
+the PDF and structured text, code and search data for the reader.
 
-## Requirements
+## Add a snippet
 
-- Python 3
-- GNU Make
-- `pdflatex` (TeX Live: `texlive-latex-base`, `texlive-latex-recommended`, `texlive-latex-extra`, `texlive-plain-generic`, `texlive-fonts-recommended`). Listings use Inconsolata from the repo-local `texmf/` tree (`TEXMFHOME`); no extra TeX Live font package is required.
-- `g++` and `bc` for compile/stress tests
+1. Put the source in `content/<chapter>/`. See `doc/example.h`.
+2. Add `\kactlimport{File.h}` on its own line in that chapter's `chapter.tex`.
+3. Run `make check` to catch malformed markup, missing files, unknown fields,
+   unresolved dependencies and dependency cycles before building.
+4. Use `make web-index` to update the web data or `make kactl` for both outputs.
+   The running Vite preview also picks up edits automatically.
 
-## Commands
+For a new chapter, start with `\chapter{Title}` and add
+`\kactlchapter{directory-name}` in `content/kactl.tex`. This file also
+sets the university, team, contest and cover.
 
-- `make preprocess` — generate `build/listings/**`, `web/public/snippets.json`, and `build/header.tmp.seed` from `content/`.
-- `make kactl` — preprocess, build `test-session.pdf`, two-pass PDF → `kactl.pdf`.
-- `make fast` — preprocess + one LaTeX pass.
-- `make web-pdf` — preprocess + two-pass PDF without test-session (GitHub Pages).
-- `make test-preprocess` — unit tests for snippet stripping, chapter parsing, and print-header.
-- `make test-compiles` / `make test` — header compile check and stress tests.
+### Snippet headers
 
-`pdflatex` still needs `-shell-escape` for the running page header (`python3 -m tools.kactl print-header`). Make copies `header.tmp.seed` to `header.tmp` before each pass. Snippet listings are not generated inside LaTeX.
+```cpp
+/**
+ * Author: Your name
+ * Description: Returns the first index where `a[i]` is at least $x$.
+ *  **Requires sorted input.**
+ * Usage:
+ *  int i = firstAtLeast(a, x);
+ *  if (i < sz(a)) cout << a[i] << '\n';
+ * Time: O(\log n)
+ * Memory: O(1)
+ */
+```
 
-## Adding chapters and snippets
+`Author` and `Description` are required on regular sources. Other fields
+are `Date`, `License`, `Source`, `Status`, `Usage`, `Time`, `Memory`, `Figure` and
+`Details`. Continue a field on indented lines. Python can use a leading
+triple-quoted docstring. Raw listings such as `template.cpp`, `.vimrc` and
+shell scripts need no header.
 
-1. Add `content/<chapter>/chapter.tex` and source files.
-2. Include snippets with `\kactlimport{File.h}` in that `chapter.tex`.
-3. Register the chapter with `\kactlchapter{<chapter>}` in `content/kactl.tex`.
-4. Annotate C++/Java/Python files with a `/** Author / Description */` header (see `agents/content.md`).
+- `Usage` is literal code. Indent continuation lines relative to each other.
+  Write `[&]`, `~x` and `a_b` exactly as you would in the source.
+- Descriptions and chapter prose support backticks for code, `**bold**`,
+  `\emph{italics}`, `$inline math$`, `\[display math\]`, and `align*`.
+  Existing `\texttt{...}` and `\verb|...|` code spans work too. Use a blank
+  line for a paragraph and `\\` for a forced line break.
+- In `Time` and `Memory`, write `O(n \log n)` directly. Explicit formulas
+  such as `$O(n)+O(k)$` also work. TeX and KaTeX interpret the math.
+- `Figure: ConvexHull` places `ConvexHull.pdf` from the chapter next to
+  the caption. The reader uses `web/src/figures/ConvexHull.png`. See
+  `web/README.md` for image generation and alternative text.
 
-Team name, university, and contest line are in `content/kactl.tex`.
+### What readers see
+
+The preprocessor removes the opening metadata block, `#pragma once` and
+`///` notes. Quoted includes such as `#include "Point.h"` appear above
+the listing and drive **Copy with deps**. Keep a system include in the
+code with `#include <format> /// keep-include`. Use `/// exclude-line`
+to hide a line and `// int x; /// include-line` to publish a commented
+alternative. The original source stays compilable.
+
+Comment an import as `% \kactlimport{File.h}` to keep its web position
+while excluding it from print. A source with no import appears at the end
+of its web chapter. `make showexcluded` lists these unlisted sources.
+Use `\kactlimport[-l raw]{file.txt}` for a literal listing.
+
+### Chapter markup
+
+Use one plain-text heading or import per line. Supported headings run
+from `\chapter` through `\subsubsection`. Use `\import{factorial.tex}`
+for a separate prose file and `\kactlfigure{sphericalCoordinates}`
+before an illustrated paragraph. Outside literal code, `%` starts a
+chapter comment and `\%` prints a percent sign.
+
+Chapters also support `itemize` and `tabular` with `l`, `c`, `r` columns
+and optional `|` separators. The first table row is the header. The
+renderers handle spacing, line wrapping, diagrams and page breaks.
+Keep print layout in `content/tex/kactlpkg.sty` and web styles in
+`web/src/App.css`. Unsupported prose commands produce a source error.
+
+## Build and verify
+
+Run the Make targets from the repository root. `make help` lists all targets.
+
+| Command | Result |
+|---|---|
+| `make check` | Validate the notebook without writing generated files. |
+| `make web-index` | Write `web/public/snippets.json` with Python alone. |
+| `make preprocess` | Also write `build/chapters/<chapter>.tex` with contest checksums. |
+| `make fast` | Single PDF pass. Contents, running headers and index can lag. |
+| `make kactl` | Three PDF passes with `makeindex` before the last, plus `test-session.pdf`. |
+| `make web-pdf` | Same full notebook without the separate test-session sheet. |
+| `make web` | Build the static site after `npm ci` in `web/`. |
+| `make test-preprocess` | Test parsing, both output formats, checksums and stress-test selection. |
+| `make test-compiles` and `make test` | Compile headers and run the algorithm stress suite. |
+
+Use GNU Make and Python 3.9 or later. The PDF needs GCC's `cpp` for
+checksums, `pdflatex` and `makeindex`. Set `CPP` to a GCC preprocessor
+executable if necessary. The Makefile uses the vendored Inconsolata
+font in `texmf/`. TeX runs with shell escape disabled and records
+per-page listing titles in `build/latex/kactl.aux` for the next pass.
+
+After a full build, `python3 -m tools.kactl.check_pdf` checks printed
+code and internal links using `pypdf`. The C++ tests need GCC with C++20
+and `bc`. See `agents/verify.md` for the TeX Live packages and platform
+notes, and `web/README.md` for the site setup.

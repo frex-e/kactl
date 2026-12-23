@@ -6,7 +6,7 @@
  * Description: Given N points, returns up to 4*N edges, which are guaranteed
  * to contain a minimum spanning tree for the graph with edge weights $w(p, q) =$
  * \texttt{|p.real() - q.real()| + |p.imag() - q.imag()|}.
- * Edges are \texttt{MEdge\{distance, src, dst\}}. Use a
+ * Edges are `MEdge{distance, src, dst}`. Use a
  * standard MST algorithm on the result to find the final MST.
  * Time: O(N \log N)
  * Status: Stress-tested

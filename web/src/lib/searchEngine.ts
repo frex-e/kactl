@@ -1,11 +1,9 @@
 import MiniSearch from 'minisearch'
 import { filenameQuery, tokenizeIndexedText, type SearchRecord } from './search'
 
-const SEARCH_BOOST = { name: 4, title: 4, description: 2, searchText: 2 }
-
 export function createSearchEngine(records: SearchRecord[]): MiniSearch<SearchRecord> {
   const ms = new MiniSearch<SearchRecord>({
-    fields: ['name', 'title', 'searchText', 'description', 'usage', 'code', 'id'],
+    fields: ['name', 'searchText', 'usage', 'code', 'id'],
     storeFields: ['id'],
     tokenize: tokenizeIndexedText,
     processTerm: (term) => term.toLowerCase(),
@@ -14,7 +12,7 @@ export function createSearchEngine(records: SearchRecord[]): MiniSearch<SearchRe
       // CamelCase splitting is index-side so "segmenttree" still matches
       // LazySegmentTree via the indexed compound, without OR-ing "tree".
       tokenize: MiniSearch.getDefault('tokenize'),
-      boost: { ...SEARCH_BOOST },
+      boost: { name: 4, searchText: 2 },
       prefix: true,
       // A one-letter edit can otherwise turn "tree" into "true" in C++ bodies.
       fuzzy: term => term.length >= 5 ? 0.15 : false,

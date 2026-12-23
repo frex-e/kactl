@@ -7,10 +7,10 @@
  *  \texttt{quad(a,b,f)} integrates over $[a,b]$;
  *  f must be defined at both endpoints (both sampled).
  * Usage:
-	double sphereVolume = quad(-1, 1, [](double x) {
-	return quad(-1, 1, [\&](double y) {
-	return quad(-1, 1, [\&](double z) {
-	return x*x + y*y + z*z < 1; });});});
+ *  double sphereVolume = quad(-1, 1, [](double x) {
+ *    return quad(-1, 1, [&](double y) {
+ *      return quad(-1, 1, [&](double z) {
+ *        return x*x + y*y + z*z < 1; });});});
  * Status: mostly untested
  */
 #pragma once

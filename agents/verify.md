@@ -6,18 +6,22 @@ All commands below run from the **repo root**. `make help` lists targets.
 
 | Target | What |
 |---|---|
-| `make preprocess` | Shared step: listings under `build/listings/`, `web/public/snippets.json`, `build/header.tmp.seed`. |
+| `make check` | Validate chapters, markup, metadata, assets and dependencies without writing artifacts. |
+| `make web-index` | Generate `web/public/snippets.json` with Python alone. |
+| `make preprocess` | Generate `build/chapters/*.tex` and `web/public/snippets.json` together. |
 | `make kactl` | Preprocess, `test-session.pdf`, then three-pass `pdflatex` of `content/kactl.tex` with `makeindex` before the last pass. Writes `kactl.pdf` and copies it to `web/public/kactl.pdf`. |
 | `make fast` | Preprocess plus a single LaTeX pass (quicker, worse refs/TOC). Same install step. |
 | `make web-pdf` | Preprocess plus three-pass PDF **without** `test-session.pdf`. This is what GitHub Pages uses. |
 | `make showexcluded` | Headers/sources in `content/` with no `\kactlimport`. |
-| `make test-preprocess` | Unit tests for snippet stripping, chapter parsing, print-header, and stress-test selection. |
+| `make test-preprocess` | Unit tests for source parsing, rich text, both renderers, checksums and stress-test selection. |
 
-`pdflatex` is invoked with **`-shell-escape`** (required: page headers shell out to `python3 -m tools.kactl print-header`). Make copies `build/header.tmp.seed` to `build/header.tmp` before each pass; print-header is the only remaining `write18`. Snippet listings are generated *before* LaTeX, not per `\kactlimport`.
+`pdflatex` runs with **`-no-shell-escape`** and reads generated chapters. TeX writes each listing's actual page number to `build/latex/kactl.aux` at shipout. The next pass uses those records for running headers.
 
-The full builds resolve the TOC in two passes, then run `makeindex build/kactl.idx` and a third LaTeX pass to refresh the alphabetical index with the final content page numbers. Like the TOC, the index can be stale or absent with the single-pass `make fast`; use `make kactl` or `make web-pdf` for the final PDF.
+Full builds resolve the contents in two passes, then run `makeindex build/latex/kactl.idx` and a third LaTeX pass. Use `make kactl` or `make web-pdf` to refresh the contents, index and running headers after pagination changes.
 
-TeX packages needed: `texlive-latex-base`, `texlive-latex-recommended`, `texlive-latex-extra`, `texlive-plain-generic` (`ulem.sty`), `texlive-fonts-recommended`. Listings use Inconsolata from repo-local `texmf/` (`make` sets `TEXMFHOME`). Python 3 is required for preprocess.
+CI installs `texlive-latex-base`, `texlive-latex-recommended`, `texlive-latex-extra`, `texlive-plain-generic` and `texlive-fonts-recommended`. Listings use Inconsolata from repo-local `texmf/` (`make` sets `TEXMFHOME`). Preprocessing uses Python 3.9+ and GCC's `cpp` for checksums. Set `CPP` to the preprocessor executable if auto-detection fails.
+
+After a full build, `python3 -m tools.kactl.check_pdf` uses `pypdf` to check the typeset code, usage examples and internal links against the generated reader data. Inspect `build/latex/kactl.log` for overfull boxes and `build/latex/kactl.ilg` for index warnings. Review pages containing tables, long formulas and diagrams at print size.
 
 Dirty repo-root `kactl.pdf` after a build is expected. **Do not commit it** unless the task is to update the shipped PDF. `web/public/kactl.pdf` and `web/public/snippets.json` are gitignored.
 
@@ -84,7 +88,7 @@ skips, not stress-test failures.
 
 ## CI
 
-- [`.github/workflows/ccpp.yml`](../.github/workflows/ccpp.yml) — on push/PR to `main`: `make kactl`, `make test-preprocess`, `make test-compiles`, then stress tests (`make test-relevant` on PRs vs the base SHA, `make test` on `main`). Concurrent runs on the same ref cancel in progress.
+- [`.github/workflows/ccpp.yml`](../.github/workflows/ccpp.yml) builds and checks the PDF, runs `make test-preprocess` and `make test-compiles`, then runs stress tests (`make test-relevant` on PRs, `make test` on `main`). A parallel job lints, tests and builds the web reader.
 - [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) — on push to `main` (paths: `web/**`, `content/**`, `tools/**`, `Makefile`, the workflow itself): `make web-pdf`, then `npm ci && npm run build` in `web/`, deploy `web/dist`.
 
 When changing snippets, the usual bar is: header still compiles, a stress test exists and passes if the algorithm is new/non-trivial, and the PDF still builds if `chapter.tex` or headers changed. Full `make test` takes a couple of minutes.

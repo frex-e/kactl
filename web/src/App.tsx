@@ -38,7 +38,7 @@ function Reference({ data }: { data: SnippetIndex }) {
   const byId = useMemo(() => new Map(data.snippets.map(s => [s.id, s])), [data])
   const [target, setTarget] = useState(readLocation)
   const [pdfOnly, setPdfOnly] = useState(false)
-  const search = useReferenceSearch(data, pdfOnly, target.id)
+  const search = useReferenceSearch(data, byId, pdfOnly, target.id)
   const [menu, setMenu] = useState(false)
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -55,6 +55,11 @@ function Reference({ data }: { data: SnippetIndex }) {
   function clearSearch() {
     search.change('')
     setMenu(false)
+  }
+
+  function filterSnippets(value: boolean) {
+    rememberPosition(value)
+    setPdfOnly(value)
   }
 
   const { setCursor } = search
@@ -102,7 +107,7 @@ function Reference({ data }: { data: SnippetIndex }) {
             KACTL
           </a>
           <Search search={search} onClear={clearSearch}
-            onShow={() => setMenu(window.matchMedia('(max-width: 850px)').matches)} />
+            onShow={() => setMenu(!!menuButton.current?.offsetWidth)} />
           <a className="pdf" href={import.meta.env.BASE_URL + 'kactl.pdf'} target="_blank" rel="noreferrer" aria-label="Open PDF">
             <Icon name="download" /><span>PDF</span>
           </a>
@@ -112,8 +117,8 @@ function Reference({ data }: { data: SnippetIndex }) {
           }}><Icon name={dark ? 'sun' : 'moon'} /></button>
         </header>
         <aside className={menu ? 'open' : ''}>
-          <Contents search={search} selected={target.id} menu={menu} chapters={data.chapters} blocks={blocks} current={current} active={active}
-            all={all} onSwitchView={rememberPosition} pdfOnly={pdfOnly} onFilter={setPdfOnly} />
+          <Contents search={search} selected={target.id} chapters={data.chapters} blocks={blocks} current={current} active={active}
+            all={all} onSwitchView={rememberPosition} pdfOnly={pdfOnly} onFilter={filterSnippets} />
         </aside>
         {menu && <button className="mobile backdrop" aria-label="Close contents" onClick={() => setMenu(false)} />}
         <main ref={pane} tabIndex={-1}>

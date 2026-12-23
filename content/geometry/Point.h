@@ -7,7 +7,7 @@
  * \texttt{norm(p)} is squared length; \texttt{abs(p)} is length,
  * \texttt{arg(p)} is angle, \texttt{p/abs(p)} is a unit vector
  * (nonzero points only).
- * Sort with \texttt{PointLess\{\}}; complex has no ordering.
+ * Sort with `PointLess{}`; complex has no ordering.
  * Usage: pp a(3,5), rotated = a * polar(1.0, acos(-1.0)/3);
  * Status: stress-tested
  */

@@ -1,452 +1,155 @@
-"""Parse kactl.tex chapter order and chapter.tex document structure."""
+"""Read structural commands in kactl.tex and chapter.tex, one per line."""
 
 from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import CONTENT
-from .model import DocumentBlock
+from . import CONTENT, source_exists
+from .model import Heading, Prose
+from .richtext import RichText, parse
+from .snippet import UNLISTED_SUFFIXES
 
-CODE_SUFFIXES = {".h", ".hpp", ".cpp", ".cc", ".c", ".java", ".py", ".sh", ".txt"}
-
-HEADING_LEVEL = {
-    "chapter": 1,
-    "section": 2,
-    "subsection": 3,
-    "subsubsection": 4,
-}
-
-CHAPTER_RE = re.compile(r"\\kactlchapter\{([^}]+)\}")
-IMPORT_RE = re.compile(r"^(\s*)%?\s*\\kactlimport(?:\[([^\]]*)\])?\{([^}]+)\}")
-HEADING_CMD_RE = re.compile(r"^\\(chapter|section|subsection|subsubsection)\*?")
-IMPORT_FILE_RE = re.compile(r"^\\import\{([^}]+)\}")
-INCLUDEGRAPHICS_RE = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}")
-BEGIN_MINIPAGE_RE = re.compile(r"\\begin\{minipage\}(?:\[[^\]]*\])?\{[^}]*\}")
-LANG_FLAG_RE = re.compile(r"-l\s*(\S+)")
-SLUG_STRIP_RE = re.compile(r"[^a-z0-9]+")
+HEADINGS = ("chapter", "section", "subsection", "subsubsection")
+HEADING = re.compile(r"\\(" + "|".join(HEADINGS) + r")(\*?)\s*\{(.+)\}")
+CHAPTER = re.compile(r"\\kactlchapter\{([\w-]+)\}")
+IMPORT = re.compile(
+    r"(%\s*)?\\kactlimport(?:\[-l\s*(\w+)\])?\{([\w.+-]+)\}\s*(?:%.*)?"
+)
 
 
-@dataclass
-class KactlImport:
+@dataclass(frozen=True)
+class Import:
     name: str
+    line: int
     included_in_pdf: bool
     lang_flag: str | None = None
-    source_index: int = -1
 
 
-@dataclass
-class ParsedChapter:
-    id: str
-    title: str
-    imports: dict[str, KactlImport]
-    blocks: list[DocumentBlock]
+def _uncomment(line: str) -> str:
+    # Escaped % is text. A comment on its own line does not start a paragraph.
+    for match in re.finditer(r"\\verb(.).*?\1|\\.|`[^`]*`|%", line):
+        if match[0] == "%":
+            return line[:match.start()].strip()
+    return line.strip()
 
 
-def chapter_order(kactl_tex: Path | None = None) -> list[str]:
-    path = kactl_tex or (CONTENT / "kactl.tex")
-    return CHAPTER_RE.findall(path.read_text(encoding="utf-8", errors="replace"))
-
-
-def parse_lang_flag(optional: str | None) -> str | None:
-    if not optional:
-        return None
-    m = LANG_FLAG_RE.search(optional)
-    return m.group(1) if m else None
-
-
-def parse_import_lines(lines: Iterable[str]) -> dict[str, KactlImport]:
-    """Map filename -> import. First active wins; commented only if unseen."""
-    result: dict[str, KactlImport] = {}
-    for source_index, line in enumerate(lines):
-        m = IMPORT_RE.match(line)
-        if not m:
+def chapter_order(kactl_tex: Path = CONTENT / "kactl.tex") -> list[str]:
+    order = []
+    for n, raw in enumerate(kactl_tex.read_text(encoding="utf-8").splitlines(), 1):
+        line = _uncomment(raw)
+        if not line.startswith(r"\kactlchapter"):
             continue
-        optional, name = m.group(2), m.group(3)
-        commented = line.lstrip().startswith("%")
-        existing = result.get(name)
-        if existing is not None and not commented and existing.included_in_pdf:
-            raise ValueError(
-                f"Duplicate active \\kactlimport{{{name}}} "
-                f"on lines {existing.source_index + 1} and {source_index + 1}"
-            )
-        if existing is None or not commented:
-            result[name] = KactlImport(
-                name=name,
-                included_in_pdf=not commented,
-                lang_flag=parse_lang_flag(optional),
-                source_index=source_index,
-            )
-    return dict(
-        sorted(result.items(), key=lambda item: item[1].source_index)
-    )
+        match = CHAPTER.fullmatch(line)
+        if not match:
+            raise ValueError(f"{kactl_tex}:{n}: malformed chapter reference")
+        if match[1] in order:
+            raise ValueError(f"{kactl_tex}:{n}: duplicate chapter {match[1]}")
+        order.append(match[1])
+    if not order:
+        raise ValueError(f"{kactl_tex}: no chapters")
+    return order
 
 
-def parse_chapter_imports(chapter_id: str) -> dict[str, KactlImport]:
-    chapter_tex = CONTENT / chapter_id / "chapter.tex"
-    if not chapter_tex.exists():
-        return {}
-    return parse_import_lines(
-        chapter_tex.read_text(encoding="utf-8", errors="replace").splitlines()
-    )
+def parse_import_lines(lines: list[str]) -> dict[str, Import]:
+    """An active import takes precedence over commented copies."""
+    imports: dict[str, Import] = {}
+    for n, raw in enumerate(lines, 1):
+        match = IMPORT.fullmatch(raw.strip())
+        if not match:
+            if raw.lstrip().startswith(r"\kactlimport"):
+                raise ValueError(f"{n}: malformed snippet import")
+            continue
+        comment, lang, name = match.groups()
+        if name in imports:
+            if comment:
+                continue
+            if imports[name].included_in_pdf:
+                raise ValueError(f"{n}: duplicate active import of {name} (first on line {imports[name].line})")
+        imports[name] = Import(name, n, not comment, lang)
+    return imports
 
 
-def strip_quotes(include: str) -> str:
-    include = include.strip()
-    if len(include) >= 2 and include[0] in "<\"'" and include[-1] in ">\"'":
-        return include[1:-1]
-    return include
+def unaccented(title: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", title) if not unicodedata.combining(c))
 
 
-def resolve_include(from_id: str, include_raw: str, id_set: set[str]) -> str | None:
-    """Resolve #include path to a snippet id, or None if system/missing."""
-    target = strip_quotes(include_raw)
-    if include_raw.strip().startswith("<"):
-        return None
+def _prose(lines: list[tuple[int, str]], path: Path) -> RichText:
+    # Preserve physical line numbers across skipped comments.
+    return parse("\n".join(text for _, text in lines), chapter=True, path=path,
+                 source_lines=[number for number, _ in lines])
 
-    if "content/" in target:
-        cand = target.split("content/", 1)[1]
-        if cand in id_set:
-            return cand
-        return cand if cand.endswith(tuple(CODE_SUFFIXES)) else None
 
-    from_chapter, _from_name = from_id.split("/", 1)
-    from_dir = CONTENT / from_chapter
-    resolved = (from_dir / target).resolve()
+def parse_chapter(path: Path) -> list[Heading | Prose | Import]:
+    chapter = path.parent.name
+    lines = path.read_text(encoding="utf-8").splitlines()
     try:
-        rel = resolved.relative_to(CONTENT.resolve())
-    except ValueError:
-        return None
-    cand = str(rel).replace("\\", "/")
-    if cand in id_set:
-        return cand
+        imports = parse_import_lines(lines)
+    except ValueError as err:
+        raise ValueError(f"{path}:{err}") from err
+    by_line = {spec.line: spec for spec in imports.values()}
+    blocks: list[Heading | Prose | Import] = []
+    slugs: set[str] = set()
+    prose: list[tuple[int, str]] = []
+    figure = ""
+    paragraph = 0
 
-    same = f"{from_chapter}/{Path(target).name}"
-    if same in id_set:
-        return same
-
-    return cand if (CONTENT / cand).exists() else None
-
-
-def discover_files(chapter_id: str, imports: dict[str, KactlImport]) -> list[Path]:
-    chapter_dir = CONTENT / chapter_id
-    if not chapter_dir.is_dir():
-        return []
-    files: dict[str, Path] = {}
-    import_names = set(imports)
-    for path in sorted(chapter_dir.iterdir()):
-        if not path.is_file():
-            continue
-        if path.suffix.lower() not in CODE_SUFFIXES and path.name not in import_names:
-            continue
-        if path.name.startswith(".") and path.name not in import_names:
-            continue
-        files[path.name] = path
-    for name in imports:
-        p = chapter_dir / name
-        if p.is_file():
-            files[name] = p
-    return list(files.values())
-
-
-def read_brace_group(src: str, open_idx: int) -> tuple[str, int] | None:
-    if open_idx >= len(src) or src[open_idx] != "{":
-        return None
-    depth = 0
-    i = open_idx
-    while i < len(src):
-        c = src[i]
-        if c == "\\" and i + 1 < len(src):
-            i += 2
-            continue
-        if c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-            if depth == 0:
-                return src[open_idx + 1 : i], i + 1
-        i += 1
-    return None
-
-
-def strip_tex_comment(line: str) -> str:
-    """Drop unescaped % comments, keeping \\%."""
-    out: list[str] = []
-    i = 0
-    while i < len(line):
-        if line[i] == "\\" and i + 1 < len(line):
-            out.append(line[i : i + 2])
-            i += 2
-            continue
-        if line[i] == "%":
-            break
-        out.append(line[i])
-        i += 1
-    return "".join(out).rstrip()
-
-
-def unwrap_kactlfigdesc(text: str) -> str:
-    """Keep description text from \\kactlfigdesc{text}{figure}; drop the figure path."""
-    out: list[str] = []
-    i = 0
-    needle = r"\kactlfigdesc"
-    while True:
-        j = text.find(needle, i)
-        if j < 0:
-            out.append(text[i:])
-            break
-        out.append(text[i:j])
-        p = j + len(needle)
-        while p < len(text) and text[p].isspace():
-            p += 1
-        g1 = read_brace_group(text, p) if p < len(text) and text[p] == "{" else None
-        if not g1:
-            out.append(text[j:])
-            break
-        body, p = g1
-        while p < len(text) and text[p].isspace():
-            p += 1
-        g2 = read_brace_group(text, p) if p < len(text) and text[p] == "{" else None
-        if g2:
-            _path, p = g2
-        out.append(body)
-        i = p
-    return "".join(out)
-
-
-def strip_figures(text: str) -> str:
-    """Drop figures from snippet headers (kactlfigdesc, includegraphics, minipages)."""
-    text = unwrap_kactlfigdesc(text)
-    text = INCLUDEGRAPHICS_RE.sub("", text)
-    text = BEGIN_MINIPAGE_RE.sub("\n", text)
-    # `%` after \end{minipage} is the usual "eat the following newline" comment.
-    text = re.sub(r"\\end\{minipage\}%?", "\n", text)
-    text = re.sub(r"\\vspace(?:\*)?(?:\[[^\]]*\])?\{[^}]*\}", "", text)
-    text = re.sub(r"\\hspace(?:\*)?(?:\[[^\]]*\])?\{[^}]*\}", "", text)
-    text = re.sub(r"\n{3,}", "\n\n", text)
-    text = text.strip()
-    text = re.sub(r"^(?:\\\\|\s)+", "", text)
-    # A glued minipage pair can leave a leftover `%` at the end of the prose.
-    text = re.sub(r"(?:\n\s*)+%+\s*$", "", text)
-    return text.strip()
-
-
-def latex_to_search_text(src: str) -> str:
-    """Approximate plaintext for MiniSearch from a TeX fragment."""
-    s = src
-
-    def verb_sub(m: re.Match[str]) -> str:
-        return m.group(2)
-
-    s = re.sub(r"\\verb([^a-zA-Z\s])(.*?)(\1)", verb_sub, s)
-    s = re.sub(r"\\\[(.+?)\\\]", r" \1 ", s, flags=re.DOTALL)
-    s = re.sub(r"\$\$(.+?)\$\$", r" \1 ", s, flags=re.DOTALL)
-    s = re.sub(r"\$([^$]+)\$", r" \1 ", s)
-    s = INCLUDEGRAPHICS_RE.sub(" ", s)
-    s = re.sub(r"\\begin\{[^}]+\}\[[^\]]*\]", " ", s)
-    s = re.sub(r"\\(begin|end)\{[^}]+\}", " ", s)
-    s = re.sub(r"\\item\b", " ", s)
-    s = re.sub(r"\\hline\b", " ", s)
-    for _ in range(10):
-        n = re.sub(r"\\[a-zA-Z]+\*?\{([^{}]*)\}", r" \1 ", s)
-        if n == s:
-            break
-        s = n
-    s = re.sub(r"\\[a-zA-Z]+\*?", " ", s)
-    s = re.sub(r"\\(.)", r"\1", s)
-    s = re.sub(r"[{}&%#~]", " ", s)
-    s = re.sub(r"\s+", " ", s).strip()
-    return s
-
-
-def slugify(title: str) -> str:
-    text = latex_to_search_text(title).lower()
-    text = unicodedata.normalize("NFKD", text)
-    text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    text = SLUG_STRIP_RE.sub("-", text).strip("-")
-    return text or "section"
-
-
-def normalize_tex_prose(latex: str) -> str:
-    """Join TeX line-wraps; keep blank lines as paragraph breaks."""
-    latex = latex.strip()
-    if not latex:
-        return ""
-    paras = re.split(r"\n\s*\n", latex)
-    out = []
-    for p in paras:
-        out.append(re.sub(r"[ \t]*\n[ \t]*", " ", p.strip()))
-    return "\n\n".join(x for x in out if x)
-
-
-def unique_block_id(used: set[str], candidate: str) -> str:
-    if candidate not in used:
-        used.add(candidate)
-        return candidate
-    i = 2
-    while f"{candidate}-{i}" in used:
-        i += 1
-    uid = f"{candidate}-{i}"
-    used.add(uid)
-    return uid
-
-
-def chapter_title(chapter_id: str) -> str:
-    chapter_tex = CONTENT / chapter_id / "chapter.tex"
-    if not chapter_tex.is_file():
-        return chapter_id
-    lines = chapter_tex.read_text(encoding="utf-8", errors="replace").splitlines()
-    return chapter_title_from_lines(chapter_id, lines)
-
-
-def chapter_title_from_lines(chapter_id: str, lines: Iterable[str]) -> str:
-    for line in lines:
-        stripped = strip_tex_comment(line).strip()
-        m = HEADING_CMD_RE.match(stripped)
-        if not m or m.group(1) != "chapter":
-            continue
-        rest = stripped[m.end() :].lstrip()
-        if rest.startswith("{"):
-            group = read_brace_group(rest, 0)
-            if group:
-                return latex_to_search_text(group[0]) or group[0]
-    return chapter_id
-
-
-def parse_chapter_document(
-    chapter_id: str,
-    lines: Iterable[str] | None = None,
-    imports: dict[str, KactlImport] | None = None,
-) -> list[DocumentBlock]:
-    """Walk chapter.tex into heading / prose / snippet blocks (PDF order)."""
-    chapter_dir = CONTENT / chapter_id
-    chapter_tex = chapter_dir / "chapter.tex"
-    if lines is None and not chapter_tex.is_file():
-        return []
-    source_lines = (
-        list(lines)
-        if lines is not None
-        else chapter_tex.read_text(encoding="utf-8", errors="replace").splitlines()
-    )
-    chapter_imports = (
-        imports if imports is not None else parse_import_lines(source_lines)
-    )
-
-    used_ids: set[str] = set()
-    blocks: list[DocumentBlock] = []
-    prose_buf: list[str] = []
-    prose_n = 0
-
-    def flush_prose():
-        nonlocal prose_n
-        raw = normalize_tex_prose("\n".join(prose_buf))
-        prose_buf.clear()
-        if not raw:
+    def flush():
+        nonlocal paragraph, figure
+        if not prose and not figure:
             return
-        search = latex_to_search_text(raw)
-        leftover = INCLUDEGRAPHICS_RE.sub("", raw)
-        leftover = re.sub(r"\\(?:begin|end)\{center\}", "", leftover).strip()
-        if not search and len(leftover) < 12:
-            return
-        prose_n += 1
-        blocks.append(
-            {
-                "type": "prose",
-                "id": unique_block_id(used_ids, f"{chapter_id}/p/{prose_n}"),
-                "chapter": chapter_id,
-                "latex": raw,
-                "searchText": search,
-            }
-        )
+        paragraph += 1
+        blocks.append(Prose(f"{chapter}/p/{paragraph}", _prose(prose, path), figure))
+        prose.clear()
+        figure = ""
 
-    def append_imported_tex(name: str):
-        path = chapter_dir / name
-        if not path.is_file():
-            return
-        text = path.read_text(encoding="utf-8", errors="replace")
-        cleaned = [strip_tex_comment(line) for line in text.splitlines()]
-        prose_buf.append("\n".join(cleaned))
-
-    for source_index, line in enumerate(source_lines):
-        raw_line = line
-        import_m = IMPORT_RE.match(raw_line)
-        if import_m:
-            name = import_m.group(3)
-            spec = chapter_imports.get(name)
-            if spec is None or spec.source_index != source_index:
-                continue
-            flush_prose()
-            sid = f"{chapter_id}/{name}"
-            used_ids.add(sid)
-            blocks.append(
-                {
-                    "type": "snippet",
-                    "id": sid,
-                    "chapter": chapter_id,
-                    "includedInPdf": spec.included_in_pdf,
-                }
-            )
+    for n, raw in enumerate(lines, 1):
+        if n in by_line:
+            flush()
+            blocks.append(by_line[n])
             continue
-
-        stripped = strip_tex_comment(raw_line).strip()
-        if not stripped:
-            if prose_buf:
-                prose_buf.append("")
+        if raw.lstrip().startswith("%"):
             continue
+        line = _uncomment(raw)
+        if match := HEADING.fullmatch(line):
+            flush()
+            command, star, raw_title = match.groups()
+            parts = parse(raw_title, path=path, start_line=n)
+            if len(parts) != 1 or not isinstance(parts[0], str):
+                raise ValueError(f"{path}:{n}: headings require plain text")
+            title = parts[0]
+            base = re.sub("[^a-z0-9]+", "-", unaccented(title).lower()).strip("-") or "section"
+            slug = base
+            suffix = 2
+            while slug in slugs:
+                slug = f"{base}-{suffix}"
+                suffix += 1
+            slugs.add(slug)
+            blocks.append(Heading(f"{chapter}/h/{slug}", title, HEADINGS.index(command) + 1, bool(star)))
+        elif match := re.fullmatch(r"\\kactlfigure\{([\w-]+)\}", line):
+            if figure or prose:
+                raise ValueError(f"{path}:{n}: put the figure before its paragraph")
+            figure = match[1]
+        elif match := re.fullmatch(r"\\import\{([\w.-]+\.tex)\}", line):
+            flush()
+            file = path.with_name(match[1])
+            if not source_exists(file):
+                raise ValueError(f"{path}:{n}: missing prose {match[1]}")
+            rows = enumerate(file.read_text(encoding="utf-8").splitlines(), 1)
+            text = [(i, _uncomment(row)) for i, row in rows if not row.lstrip().startswith("%")]
+            paragraph += 1
+            blocks.append(Prose(f"{chapter}/p/{paragraph}", _prose(text, file)))
+        elif line or prose:
+            prose.append((n, line))
+    flush()
 
-        heading_m = HEADING_CMD_RE.match(stripped)
-        if heading_m:
-            rest = stripped[heading_m.end() :].lstrip()
-            title = ""
-            if rest.startswith("{"):
-                group = read_brace_group(rest, 0)
-                if group:
-                    title = group[0]
-            if title:
-                flush_prose()
-                level = HEADING_LEVEL[heading_m.group(1)]
-                slug = slugify(title)
-                blocks.append(
-                    {
-                        "type": "heading",
-                        "id": unique_block_id(used_ids, f"{chapter_id}/h/{slug}"),
-                        "chapter": chapter_id,
-                        "level": level,
-                        "title": title,
-                        "searchText": latex_to_search_text(title) or title,
-                    }
-                )
-                continue
-
-        file_m = IMPORT_FILE_RE.match(stripped)
-        if file_m:
-            append_imported_tex(file_m.group(1))
-            continue
-
-        if stripped.startswith(r"\myneedspace{"):
-            continue
-        if stripped in {r"\appendix", r"\maketitle"}:
-            continue
-
-        prose_buf.append(stripped)
-
-    flush_prose()
+    if sum(isinstance(b, Heading) and b.level == 1 for b in blocks) != 1:
+        raise ValueError(f"{path}: expected one chapter heading")
+    # Keep unlisted source files accessible after the chapter's last block.
+    for file in sorted(path.parent.iterdir()):
+        if (file.name not in imports and not file.name.startswith(".")
+                and file.suffix.lower() in UNLISTED_SUFFIXES and file.is_file()):
+            blocks.append(Import(file.name, 0, False))
     return blocks
-
-
-def parse_chapter(chapter_id: str) -> ParsedChapter:
-    """Parse title, imports, and document blocks from one chapter read."""
-    chapter_tex = CONTENT / chapter_id / "chapter.tex"
-    if not chapter_tex.is_file():
-        return ParsedChapter(chapter_id, chapter_id, {}, [])
-    lines = chapter_tex.read_text(encoding="utf-8", errors="replace").splitlines()
-    imports = parse_import_lines(lines)
-    return ParsedChapter(
-        id=chapter_id,
-        title=chapter_title_from_lines(chapter_id, lines),
-        imports=imports,
-        blocks=parse_chapter_document(chapter_id, lines, imports),
-    )

@@ -8,7 +8,9 @@
  *  from included, to excluded. Each callback
  *  \texttt{g(lo,hi,val)} describes $[lo,hi)$:
  *  lo included, hi excluded.
- * Usage: constantIntervals(0, sz(v), [\&](int x){return v[x];}, [\&](int lo, int hi, T val){...});
+ * Usage:
+ *  constantIntervals(0, sz(v), [&](int x){return v[x];},
+ *    [&](int lo, int hi, T val){...});
  * Time: O(k\log\frac{n}{k})
  * Status: tested
  */

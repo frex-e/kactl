@@ -3,14 +3,12 @@
  * Date: 2019-05-05
  * License: CC0
  * Source: https://vlecomte.github.io/cp-geo.pdf
- * Description:\\
-\begin{minipage}{\dimexpr\linewidth-15mm\relax}
-If a unique intersection point of the lines going through \texttt{s1,e1} and \texttt{s2,e2} exists \texttt{\{1, point\}} is returned.
-If no intersection point exists \texttt{\{0, (0,0)\}} is returned and if infinitely many exists \texttt{\{-1, (0,0)\}} is returned.
-\end{minipage}%
-\begin{minipage}{15mm}
-\includegraphics[width=\textwidth]{content/geometry/lineIntersection}
-\end{minipage}
+ * Description: If a unique intersection point of the lines
+ *  going through `s1,e1` and `s2,e2` exists
+ *  `{1, point}` is returned. If no intersection point
+ *  exists `{0, (0,0)}` is returned and if infinitely
+ *  many exist `{-1, (0,0)}` is returned.
+ * Figure: lineIntersection
  * Usage:
  * 	auto res = lineInter(s1,e1,s2,e2);
  * 	if (res.first == 1)

@@ -7,30 +7,26 @@ Also read the [dismissed findings and accepted limits](agents/content.md#dismiss
 
 ## Cursor Cloud specific instructions
 
-This repo is a **build/test project, not a service**. There is
-nothing to "serve": no web server, API, database, or network ports. "Running the app" means
-building the PDF and running the compile/stress tests, i.e. the same steps as CI
-(`.github/workflows/ccpp.yml`). Standard commands live in the `Makefile` (run `make help`);
-prefer those instead of duplicating them.
+The notebook builds a PDF and a static web reader. Prefer the `Makefile`
+targets (`make help`). For UI work, `cd web && npm ci && npm run dev` runs
+the Vite preview and refreshes it on changes to `content/`.
 
-### The three verification commands (all run from repo root)
+### Verification from the repository root
+- `make check` validates the shared notebook. `make test-preprocess` covers parsing, rendering and stress-test selection.
+- `make web-index` refreshes just the web data. `cd web && npm test && npm run build` checks the reader after `npm ci`.
 - `make kactl` — build `kactl.pdf` (runs `pdflatex` three times, with `makeindex` before the last pass). `make fast` does a single pass. `make web-pdf` is the same three-pass PDF without `test-session.pdf`, and is what GitHub Pages uses.
-- `make test-compiles` — compile-check every `content/**/*.h` header (~143 headers).
-- `make test` — build and run every stress test in `stress-tests/` (~81 tests, takes a
-  couple of minutes; it raises the stack limit via `ulimit -s` for the 2-SAT test).
+- `make test-compiles` — compile-check `content/**/*.h` with the repository skip list.
+- `make test` — build and run the stress suite in `stress-tests/`. It raises
+  the stack limit via `ulimit -s` for the 2-SAT test.
 - `make test-relevant` — same runner, but only tests that depend on files changed vs
   `BASE` (default `origin/main`). PR CI uses this; pushes to `main` still run `make test`.
 
 ### Non-obvious notes
-- System dependencies are provided by the base image/snapshot, **not** by the update script:
-  TeX Live (`texlive-latex-base`, `texlive-latex-recommended`, `texlive-latex-extra`,
-  `texlive-plain-generic` — needed for `ulem.sty`, `texlive-fonts-recommended`), `g++`, and
-  `bc`. Listing typewriter font is Inconsolata from repo-local `texmf/` (no extra apt
-  font package). There are no language package managers, lockfiles, or `.env`/secrets in this repo.
-- `pdflatex` is invoked with `-shell-escape` (required: page headers shell out to
-  `python3 -m tools.kactl print-header`). Make copies `header.tmp.seed` to
-  `header.tmp` before each pass. Snippet listings are generated first by
-  `make preprocess` (`python3 -m tools.kactl preprocess`).
+- The notebook uses Python 3.9+, TeX Live, GCC and `bc`. Inconsolata is
+  vendored in `texmf/`. See [verification notes](agents/verify.md) for packages.
+- `make preprocess` writes `build/chapters/*.tex` and `web/public/snippets.json`
+  from one document. `pdflatex` runs with shell escape disabled. Running
+  headers use the previous pass's `build/latex/kactl.aux`.
 - The C++ compiler is auto-detected by `doc/scripts/cxx.sh` (prefers `g++-15/14/13`, falls
   back to `g++`; rejects Apple clang). Override with `CXX=...` if needed. Build uses
   `-std=c++20`.

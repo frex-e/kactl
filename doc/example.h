@@ -3,20 +3,18 @@
  * Date: 2009-03-13
  * License: CC0
  * Source: Conversation with Håkan and Ulf.
- * Description: Example structures and functions that doesn't really do
- *  anything. Latex commands are supported here, though! Like this: $2^2=3$
+ * Description: Example with `vi`, a raw pointer and a loop over
+ *  $M$ cats and $N$ mice. Index 0 of `cats` is skipped.
  * Usage:
  *  int res = exampleFunction1(mice, cats, catsCount);
  *  int random = exampleFunction2();
- * Time: O(M * N^4) where M = cats, N = mice
- * Memory: O(2^N) where N = cats
+ * Time: O(MN)
+ * Memory: O(N) for the copy of `mice`
  * Status: Untested
  */
 #pragma once
 
-/// Headers and macros from contest/template.h are automatically included.
-
-#include "Example.h" /// Header name will be kept in final list.
+/// The contest template provides ll, pii, vi and rep.
 
 struct ExampleStructure {
 	ll alpha;
@@ -25,7 +23,7 @@ struct ExampleStructure {
 };
 
 int exampleFunction1(vi mice, int* cats, int catsCount) {
-	/// This is a stupid comment that will be removed.
+	/// Triple-slash comments are private notes.
 	int sum = 0;
 
 	rep(i, 1, catsCount) {

@@ -12,7 +12,12 @@ try {
   const constants = records.filter(r => r.name === 'Mathematical constants')
   assert.equal(constants.length, 1)
   assert.equal(searchDocument(engine, 'egamma')[0], constants[0].id)
-  assert.equal(constants[0].description, '')
+  assert.equal(constants[0].kind, 'heading')
+  const sat = records.find(r => r.id === 'graph/2sat.h')
+  assert.match(sat.searchText, /~x/)
+  assert.doesNotMatch(sat.searchText, /\\texttt|\[object Object\]/)
+  assert(searchDocument(engine, 'bit inversions').includes(sat.id))
+  assert(searchDocument(engine, 'atMostOne').includes(sat.id))
   for (const query of ['segmenttree', 'segment tree', 'segtree']) {
     const hits = searchDocument(engine, query)
     assert.equal(hits[0], 'data-structures/SegmentTree.h', query)

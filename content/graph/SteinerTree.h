@@ -7,7 +7,7 @@
  *  (Library Checker minimum\_steiner\_tree)
  * Description: Minimum Steiner tree in an undirected graph
  * with nonnegative weights. \texttt{e} is
- * \texttt{\{u,v,w\}} edges; \texttt{s} is the terminals.
+ * `{u,v,w}` edges; \texttt{s} is the terminals.
  * Returns (min cost, indices into \texttt{e}). Tree
  * reconstruction is optional. Returns $\{-1,\{\}\}$ if
  * the terminals cannot be connected. $k=0$ costs 0.

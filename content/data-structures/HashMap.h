@@ -3,8 +3,8 @@
  * Date: 2018-07-23
  * License: CC0
  * Source: http://codeforces.com/blog/entry/60737
- * Description: Hash map with mostly the same API as \texttt{unordered\_map}, but \tilde
- * 3x faster. Uses 1.5x memory.
+ * Description: Hash map with mostly the same API as `unordered_map`, but
+ * roughly 3x faster. Uses 1.5x memory.
  * Initial capacity must be a power of 2 (if provided).
  * For a standard map, use the commented alternative below.
  * Randomization is optional; set RANDOM to 0 to disable it.

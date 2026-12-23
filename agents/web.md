@@ -1,45 +1,23 @@
 # Snippets site
 
-Static Vite + React SPA in `web/`. It turns `content/` into a sequential, PDF-like document (chapter TeX + snippets in order) with full-text search, KaTeX, copy, and copy-with-deps.
+The static Vite and React reader lives in `web/`. See [the site README](../web/README.md) for setup, deployment and diagrams.
 
-Human-oriented notes: [web/README.md](../web/README.md). Live site: https://frex-e.github.io/kactl/ (project Pages, base `/kactl/`).
+## Shared pipeline
 
-This is **not** a backend. There is nothing to start except `vite` for local UI work.
+- [pipeline.py](../tools/kactl/pipeline.py) reads `content/kactl.tex`, chapter files and snippets into the same ordered document used by the PDF. [richtext.py](../tools/kactl/richtext.py) owns the supported markup.
+- [emit_json.py](../tools/kactl/emit_json.py) writes `web/public/snippets.json`. The `document` array gives reading order. The `snippets` array holds code and metadata keyed by ID. Commented and unlisted snippets have `includedInPdf: false`.
+- [types.ts](../web/src/lib/types.ts) describes the wire format. [RichText.tsx](../web/src/components/RichText.tsx) renders structured nodes for the reader and search previews. Only math nodes go through KaTeX. Keep literal code and usage separate from markup.
+- `npm run dev` and `npm run build` refresh the JSON via `make web-index` and copy a newer root PDF when available. Vite refreshes the reader after `content/` changes. Run `make web-pdf` at the repo root for a new PDF. The public JSON and PDF are generated files.
 
-## Pipeline
+## Behavior
 
-1. `make preprocess` (`python3 -m tools.kactl preprocess` from the repo root) walks `content/` in `\kactlchapter` order from `content/kactl.tex` and writes `web/public/snippets.json` plus PDF listings. The JSON is gitignored.
-2. `npm run copy-pdf` copies repo-root `kactl.pdf` → `web/public/kactl.pdf` when the PDF exists (for the sidebar “Latest PDF” link). That copy is gitignored.
-3. `predev` / `prebuild` run `make -C .. preprocess` then copy-pdf. `npm run build` emits `web/dist/`.
+- [search.ts](../web/src/lib/search.ts) indexes filenames, usage, code, descriptions, chapter headings and prose. The [worker](../web/src/lib/search.worker.ts) runs MiniSearch. Keep [DocumentView](../web/src/components/DocumentView.tsx) memoized so typing does not repeatedly typeset the document.
+- [copy.ts](../web/src/lib/copy.ts) walks quoted include dependencies in topological order. `npm run test:copy` compiles and runs copied bundles through those helpers with GCC.
+- `#/<id>` opens a chapter, heading or snippet. `#/all/<id>` opens the continuous reader. The default view shows all snippets. **PDF snippets only** filters both the reader and search. A direct link to an excluded snippet reveals it.
 
-Vite `base` is `/kactl/` unless `VITE_BASE` is set (`VITE_BASE=/ npm run build` for a root deploy).
+## Review
 
-GitHub Pages: [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) runs `make web-pdf` first so the deployed `kactl.pdf` is fresh, then builds the SPA.
-
-## Preprocess vs PDF
-
-PDF listings and the site JSON share [tools/kactl/snippet.py](../tools/kactl/snippet.py) (include/header stripping) and [tools/kactl/chapter.py](../tools/kactl/chapter.py) (chapter order, `chapter.tex` headings/prose/`\kactlimport`). Commented imports become snippets with `includedInPdf: false`. Types: [web/src/lib/types.ts](../web/src/lib/types.ts).
-
-Running page headers during `pdflatex` are `python3 -m tools.kactl print-header`. Make copies `build/header.tmp.seed` to `build/header.tmp` before each pass. Do not put snippet stripping back in the TeX package.
-
-`web/public/snippets.json` is generated and gitignored; do not hand-edit or commit it. There is no separate indexer.
-
-## UI behavior worth knowing
-
-- Search matches snippet names, descriptions, code, and chapter headings/prose ([web/src/lib/search.ts](../web/src/lib/search.ts)). Identifier indexing splits camelCase and emits compounds so a query like `segmenttree` hits `LazySegmentTree` / `SparseLazySegmentTree`, not only `SegmentTree.h`. MiniSearch runs in a web worker ([web/src/lib/search.worker.ts](../web/src/lib/search.worker.ts)); the search box updates immediately and in-flight queries are dropped when the user keeps typing. `DocumentView` is memoized so keystrokes do not re-typeset the sequential document (KaTeX / highlight). Escape always clears the search query, even when the search box is not focused.
-- Copy vs copy-with-deps: [web/src/lib/copy.ts](../web/src/lib/copy.ts) walks `#include` dependencies in topological order, then the snippet itself. `npm run test:copy` in `web/` regenerates the index and compiles/runs modular-arithmetic bundles through the actual copy helpers (requires GCC).
-- Hash URLs: `#/<id>` (chapter-prefixed snippet or heading id). Jumping to an excluded snippet turns on the “show excluded” toggle.
-- Default view hides snippets that are commented out of the PDF.
-
-## Local development
-
-From `web/`:
-
-```bash
-npm install
-npm run dev
-```
-
-After editing `content/`, run `make preprocess` from the repo root (or restart `npm run dev` so `predev` runs it). For a freshly typeset PDF in the sidebar, `make web-pdf` (or `make kactl`) from the repo root first.
-
-`npm run lint` runs oxlint. There is no app server, database, or e2e harness in-repo; UI changes are verified by running the SPA and checking the sequential document / search / copy actions.
+From `web/`, run `npm ci`, `npm run lint`, `npm test` and `npm run build`.
+For visual changes, use `npm run dev` to check both themes and narrow screens.
+Long formulas, tables and source code should scroll within their own blocks.
+Check reading position after screen rotation, mode changes and filtering.

@@ -2,20 +2,20 @@
 
 This directory is for coding agents working in this repo. Humans can start at the root [README](../README.md). Cursor always loads root [AGENTS.md](../AGENTS.md); read the files here when the task needs more than the three `make` commands.
 
-This is a **build/test project, not a service**. There is no web server, API, database, or port to bind. “Running the app” means typesetting the PDF and running compile/stress tests — the same steps as CI (`.github/workflows/ccpp.yml`). Prefer `Makefile` targets (`make help`) over reinventing commands.
+The project builds a PDF and a static reader. Prefer `Makefile` targets (`make help`) for notebook and algorithm work. The optional Vite preview is useful when checking the reader.
 
 ## Directory map
 
 | Path | Role |
 |---|---|
 | `content/` | Notebook source. One subdirectory per chapter; `content/kactl.tex` is the root TeX file (team page, chapter order). |
-| `content/tex/` | LaTeX package (`kactlpkg.sty`). Page headers still `write18` to `python3 -m tools.kactl print-header`. |
+| `content/tex/` | Print layout and running headers in `kactlpkg.sty`. |
 | `texmf/` | Vendored Inconsolata (zi4) typewriter font. `make` sets `TEXMFHOME` here. |
-| `tools/kactl/` | One mill: snippet stripping, chapter parse, listings, `snippets.json`, print-header. |
-| `web/` | Searchable snippets SPA. Consumes `web/public/snippets.json` from `make preprocess`. |
+| `tools/kactl/` | Parse and validate a shared document, then emit chapter TeX and web JSON. |
+| `web/` | Searchable reader. `make web-index` refreshes `web/public/snippets.json`. |
 | `stress-tests/` | Stress tests (`make test`). Utilities in `stress-tests/utilities/`. |
 | `doc/scripts/` | Compile/test helpers (`compile-all.sh`, `run-all.sh`, `cxx.sh`, `skip_headers`). |
-| `.github/workflows/` | `ccpp.yml` (PDF + compiles + stress), `pages.yml` (PDF + snippets site deploy). |
+| `.github/workflows/` | `ccpp.yml` checks the PDF, site and C++. `pages.yml` deploys the reader and PDF. |
 | `old-unit-tests/` | Dead. Untouched for ~10 years; not wired into Make or CI. Ignore it. |
 
 ## Golden rules

@@ -5,9 +5,7 @@ export type SearchRecord = {
   kind: 'snippet' | 'heading' | 'prose'
   chapter: string
   name: string
-  title: string
   searchText: string
-  description: string
   usage: string
   code: string
 }
@@ -26,9 +24,7 @@ export function toSearchRecords(data: SnippetIndex): SearchRecord[] {
     kind: 'snippet' as const,
     chapter: s.chapter,
     name: s.name,
-    title: s.name,
-    searchText: `${s.name} ${s.description} ${s.usage}`,
-    description: s.description,
+    searchText: s.searchText,
     usage: s.usage,
     code: s.code,
   }))
@@ -40,19 +36,16 @@ export function toSearchRecords(data: SnippetIndex): SearchRecord[] {
     }
     // A heading and its following prose are one destination. Keep raw
     // formula and table text searchable without using it as a preview.
-    if (block.type === 'prose' && section) {
+    if (block.type === 'prose' && section?.chapter === block.chapter) {
       section.searchText += ' ' + block.searchText
       continue
     }
-    const title = block.type === 'heading' ? block.title : block.searchText.slice(0, 80)
     section = {
       id: block.id,
       kind: block.type,
       chapter: block.chapter,
-      name: title,
-      title,
+      name: block.type === 'heading' ? block.title : block.searchText.slice(0, 80),
       searchText: block.searchText,
-      description: '',
       usage: '',
       code: '',
     }

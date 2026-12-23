@@ -5,7 +5,7 @@
  * Description: Min-plus convolution with one convex or
  *  concave input. SMAWK handles arbitrary/convex; the border
  *  algorithm handles arbitrary/concave. Here, convex = smiley
- *  and concave = frowny. \texttt{min\_smawk(f,r,c)} returns a
+ *  and concave = frowny. `min_smawk(f,r,c)` returns a
  *  minimizing column for each row of the matrix f. Totally
  *  monotone means every submatrix's leftmost row-minimum
  *  indices are nondecreasing. Queried through f, not stored.

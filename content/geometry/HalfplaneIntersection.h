@@ -8,7 +8,7 @@
  *  Adds a bounding box of side $2\cdot 10^9$. Returns
  *  vertices of the bounded convex polygon in order, or
  *  empty if the intersection is empty or has zero area.
- *  Requires $s\ne e$. \texttt{HP\_EPS} is a distance
+ *  Requires $s\ne e$. `HP_EPS` is a distance
  *  tolerance.
  * Time: $O(N\log N)$
  * Status: stress-tested

@@ -1,8 +1,8 @@
 # KACTL web snippets
 
-Static SPA that turns the KACTL `content/` tree into a searchable, PDF-like
-document (chapter TeX + snippets in order, full-text search, KaTeX, copy /
-copy-with-deps).
+The reader and PDF use the same chapters, headings, prose, figures and code.
+The Python generator sends structured text to React. Only math goes through
+KaTeX. See [the authoring guide](../doc/README) for supported markup.
 
 Search matches snippet names, descriptions, code, and chapter headings/prose.
 Press `/` or `Ctrl/Cmd+K` to search, use the arrow keys to select a result,
@@ -10,22 +10,32 @@ and press Enter to open it. Matches stay grouped by chapter in the sidebar.
 Use J and K outside the input to step forward and back through the matches.
 Escape clears the query and returns to the outline. The reader opens one
 chapter at a time. **View all chapters** switches to a continuous document.
-The **PDF snippets only** filter applies to both the reader and search.
+The default view includes all snippets. The **PDF snippets only** filter
+applies to both the reader and search.
 
 ## Local development
 
-From `web/`:
+Run these commands from `web/` with Node 22, npm, Python and Make available.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-`predev` / `prebuild` run `make -C .. preprocess`, which writes `public/snippets.json`
-from the repo’s `content/` tree. That JSON is gitignored. They also copy `kactl.pdf`
-from the repo root into `public/` when that file exists, so the toolbar **PDF**
-link works locally. For a freshly typeset PDF, run `make web-pdf` (or `make kactl`)
-from the repo root first.
+`predev` and `prebuild` run `make -C .. web-index` to generate
+`public/snippets.json` without TeX or a compiler. Saving a file under
+`content/` refreshes the development reader. If validation fails, the
+overlay shows the source error and the last valid JSON stays in place.
+
+The toolbar opens `public/kactl.pdf`. Setup copies the repository PDF when
+it is newer or the public copy is missing. Run `make web-pdf` from the
+repository root for a freshly typeset copy.
+
+## Verification
+
+`npm run lint` checks the source. `npm test` renders every document block,
+checks math, figures, search and syntax highlighting, and compiles copied
+dependency bundles using GCC. `npm run build` runs TypeScript and Vite.
 
 ## Production build
 

@@ -1,7 +1,7 @@
 import { Diagram } from './Diagram'
 import { memo } from 'react'
 import type { DocumentBlock, Snippet } from '../lib/types'
-import { LatexText } from './LatexText'
+import { RichText } from './RichText'
 import { SnippetDetail } from './SnippetViews'
 
 const HEADING_TAG = {
@@ -36,7 +36,7 @@ export const DocumentView = memo(function DocumentView({
               data-doc-id={block.id}
               data-chapter-id={block.level === 1 ? block.chapter : undefined}
             >
-              <LatexText text={block.title} as="span" />
+              {block.title}
               {block.level === 1 && count && (
                 <small>{count} {count === 1 ? 'snippet' : 'snippets'}</small>
               )}
@@ -47,7 +47,7 @@ export const DocumentView = memo(function DocumentView({
           return (
             <section key={block.id} className="doc-prose" data-doc-id={block.id}>
               {block.figure && <Diagram name={block.figure} />}
-              <LatexText text={block.latex} className="doc-prose-body" />
+              <RichText content={block.content} />
             </section>
           )
         }

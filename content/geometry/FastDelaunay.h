@@ -8,7 +8,7 @@
  * There must be no duplicate points.
  * If all points are on a line, no triangles will be returned.
  * Predicates may have precision issues.
- * Returns triangles in order \texttt{\{t[0][0], t[0][1], t[0][2], t[1][0], ...\}}, all counter-clockwise.
+ * Returns triangles in order `{t[0][0], t[0][1], t[0][2], t[1][0], ...}`, all counter-clockwise.
  * Time: O(n \log n)
  * Status: stress-tested
  */

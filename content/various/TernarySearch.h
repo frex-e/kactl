@@ -9,7 +9,7 @@
  * To reverse which of the sides allows non-strict inequalities, change the \texttt{<} marked with (A) to \texttt{<=}, and reverse the loop at (B).
  * To minimize $f$, change it to \texttt{>}, also at (B).
  * Usage:
-	int ind = ternSearch(0,n-1,[\&](int i){return a[i];});
+ *  int ind = ternSearch(0,n-1,[&](int i){return a[i];});
  * Time: O(\log(b-a))
  * Status: tested
  */

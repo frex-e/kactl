@@ -4,15 +4,15 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "copy-pdf": "test -f ../kactl.pdf && mkdir -p public && cp ../kactl.pdf public/kactl.pdf || true",
-    "predev": "make -C .. preprocess && npm run copy-pdf",
+    "copy-pdf": "if test -f ../kactl.pdf && { test ! -f public/kactl.pdf || test ../kactl.pdf -nt public/kactl.pdf; }; then mkdir -p public && cp ../kactl.pdf public/; fi",
+    "predev": "make -C .. web-index && npm run copy-pdf",
     "dev": "vite",
-    "prebuild": "make -C .. preprocess && npm run copy-pdf",
+    "prebuild": "make -C .. web-index && npm run copy-pdf",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "oxlint",
-    "test": "node scripts/test-latex.mjs && npm run test:copy && node scripts/test-search.mjs && node scripts/test-render.mjs",
-    "test:copy": "make -C .. preprocess && node scripts/test-copy.mjs"
+    "test": "node scripts/test-rich-text.mjs && npm run test:copy && node scripts/test-search.mjs && node scripts/test-render.mjs",
+    "test:copy": "make -C .. web-index && node scripts/test-copy.mjs"
   },
   "dependencies": {
     "highlight.js": "^11.12.0",

@@ -8,7 +8,6 @@ import { Icon } from './Icon'
 type Props = {
   search: ReferenceSearch
   selected: string
-  menu: boolean
   chapters: Chapter[]
   blocks: DocumentBlock[]
   current: string
@@ -20,20 +19,28 @@ type Props = {
 }
 
 export function Contents({
-  search, selected, menu, chapters, blocks, current, active, all, pdfOnly, onSwitchView, onFilter,
+  search, selected, chapters, blocks, current, active, all, pdfOnly, onSwitchView, onFilter,
 }: Props) {
   const [collapsed, setCollapsed] = useState(false)
   const nav = useRef<HTMLElement>(null)
   useLayoutEffect(() => setCollapsed(false), [current])
+  // Reveal the current link when the sidebar first appears or changes size,
+  // including a mobile drawer becoming a permanent desktop sidebar.
+  const focused = search.searching ? search.focused : active
   useLayoutEffect(() => {
-    if (search.searching) return
-    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
-  }, [active, current, collapsed, search.searching, menu])
+    const root = nav.current!
+    const selector = search.searching ? '[data-focused=true]' : '[aria-current]'
+    const observer = new ResizeObserver(() => {
+      root.querySelector(selector)?.scrollIntoView({ block: 'nearest' })
+    })
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [focused, collapsed, search.searching])
 
   return (
     <nav ref={nav} aria-label="Contents">
       {search.searching ? (
-        <SearchResults search={search} chapters={chapters} selected={selected} menu={menu} />
+        <SearchResults search={search} chapters={chapters} selected={selected} />
       ) : <>
         <div className="nav-title">Contents</div>
         {chapters.map(({ id, title }, i) => (

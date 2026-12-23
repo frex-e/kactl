@@ -3,16 +3,14 @@
  * Date: 2019-04-27
  * License: CC0
  * Source: https://vlecomte.github.io/cp-geo.pdf
- * Description:\\
-\begin{minipage}{\dimexpr\linewidth-15mm\relax}
-If a unique intersection point between the line segments going from \texttt{s1} to \texttt{e1} and from \texttt{s2} to \texttt{e2} exists then it is returned.
-Both endpoints of each segment are included.
-If no intersection point exists an empty vector is returned.
-If infinitely many exist a vector with 2 elements is returned, containing the endpoints of the common line segment.
-\end{minipage}%
-\begin{minipage}{15mm}
-\includegraphics[width=\textwidth]{content/geometry/SegmentIntersection}
-\end{minipage}
+ * Description: If a unique intersection point between the line
+ *  segments going from `s1` to `e1` and from
+ *  `s2` to `e2` exists then it is returned. Both
+ *  endpoints of each segment are included. If no intersection
+ *  point exists an empty vector is returned. If infinitely
+ *  many exist a vector with 2 elements is returned, containing
+ *  the endpoints of the common line segment.
+ * Figure: SegmentIntersection
  * Usage:
  * vector<pp> inter = segInter(s1,e1,s2,e2);
  * if (sz(inter)==1)

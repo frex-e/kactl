@@ -4,7 +4,6 @@
 
 \usepackage[utf8]{inputenc}             % Encoding UTF-8
 \usepackage{listings}                   % Source code listings
-\usepackage{framed}                     % Source code listings
 \usepackage[a4paper,landscape,hmargin={1.0cm,1.0cm},vmargin={1.5cm,0.8cm}]{geometry}
 \usepackage{multicol}                   % Split page in multiple columns
 % Do not stretch inter-snippet glue to equalize column height; leftover
@@ -13,7 +12,6 @@
 \usepackage{fancyhdr}                   % Fancy headers
 \usepackage{amsbsy, amssymb, amsmath}   % Enable math symbols
 \usepackage{tocloft}                    % Custom Table of Contents
-\usepackage{titletoc}                   % Design control over Table of Contents
 \usepackage{ifthen}                     % To enable some conditional programming in LaTeX
 % Inconsolata (vendored in texmf/): varl = tailed l, slashed 0 by default,
 % varqu = upright quotes. Distinguishes 1/l/I and 0/O at listing size.
@@ -21,24 +19,29 @@
 % \texttt captions do not stretch leftover space to the end of the line.
 % Stay on OT1 so body text keeps Type1 Computer Modern (T1 would need cm-super).
 \usepackage[varl,varqu,mono]{inconsolata}
-\pdfmapfile{+zi4.map}
-% OT1 names these four code characters as quotes or accents. Keep copied
+\pdfmapfile{=zi4.map}
+% OT1 names these three code characters as quotes or accents. Keep copied
 % listings ASCII without changing the typography of ordinary prose.
 \newcommand*{\kactl@codeunicode}[1]{%
   \pdfglyphtounicode{tfm:#1/quoteright}{0027}%
   \pdfglyphtounicode{tfm:#1/quoteleft}{0060}%
   \pdfglyphtounicode{tfm:#1/circumflex}{005E}%
-  \pdfglyphtounicode{tfm:#1/tilde}{007E}%
 }
 \kactl@codeunicode{ot1-zi4r-5}
 \kactl@codeunicode{ot1-zi4b-5}
-\usepackage{graphicx}                   % To rotate page numbers
+% Use Inconsolata's underscore instead of drawing a non-copyable rule.
+\DeclareTextCommand{\textunderscore}{OT1}{{\ttfamily\char95}}
+\newcommand{\DoNotLoadEpstopdf}{}        % Figures are PDFs, no shell conversion.
+\usepackage{graphicx}
+% The diagrams already define a PDF transparency group. Recent pdftex.def
+% versions would otherwise insert a second /Group into each figure.
+\ifdefined\Gread@transgrouptrue
+	\let\Gread@transgrouptrue\Gread@transgroupfalse
+\fi
 \usepackage{fix-cm}                     % Large font sizes
-\usepackage{paralist}                   % For compact enumerations
 \usepackage[inline]{enumitem}           % For horizontal lists
 \usepackage[parfill]{parskip}           % For compact enumerations
 \usepackage[dvipsnames]{xcolor}
-\usepackage[normalem]{ulem}
 \usepackage{makeidx}                   % Alphabetical topic and snippet index
 \usepackage[hidelinks]{hyperref}        % For clickable table of contents
 
@@ -61,7 +64,7 @@
 }
 
 \newcommand{\enablecolors}{
-	\lstset{basicstyle=\footnotesize\ttfamily\color{mygreen}}
+	\lstset{basicstyle=\footnotesize\ttfamily\color{mygreen},rulecolor=\color{mygreen}}
 	% Keep Inconsolata; only gray it. Roman italic next to mono looked wrong,
 	% and l/1 in comments no longer matched the code.
 	\lstset{commentstyle=\color{darkgray}}
@@ -85,23 +88,31 @@
 	\end{center}
 }
 
-% Include a list of source files at the top of every page. For the purpose
-% of recording those, we use eTeX marks. (We can't just append data directly to
-% the header, because TeX outputs pages asynchronously, noticeably so when
-% multicol is in use.) There is no command for getting all marks set on a page,
-% so we take only the last one and include all non-included files up until that
-% one. Most of the time \splitbotmark will give us the right mark, but in rare
-% cases things fall down and we try to make the best of things by falling back
-% to \botmark. Make restores header.tmp from header.tmp.seed before each
-% pdflatex pass; the only write18 is print-header, which consumes that queue.
-\newmarks\hdrmark
+% Let TeX resolve the page at shipout, after multicols has split the
+% columns. On the next pass the .aux file gives us the names in page order.
+\newcommand{\kactlpage}[2]{%
+	\ifcsname kactl@page@#1\endcsname
+		\expandafter\g@addto@macro\csname kactl@page@#1\endcsname{\enspace #2}%
+	\else
+		\expandafter\gdef\csname kactl@page@#1\endcsname{#2}%
+	\fi
+}
+\newcommand{\kactl@pagehead}{%
+	\sbox\@tempboxa{\fontsize{10}{10}\selectfont\bfseries
+		\csname kactl@page@\thepage\endcsname}%
+	% Reserve space on both sides for the university and page number.
+	\ifdim\wd\@tempboxa>.87\headwidth
+		\resizebox{.87\headwidth}{!}{\usebox\@tempboxa}%
+	\else
+		\usebox\@tempboxa
+	\fi
+}
 \pagestyle{fancy}
 \renewcommand{\headrulewidth}{0pt}
 \headheight 25pt
 \lhead{\@unishort}
-\chead{\immediate\write18{python3 -m tools.kactl print-header "\splitbotmarks\hdrmark|\botmarks\hdrmark" -o \@builddir/header2.tmp}\immediate\input{\@builddir/header2.tmp}}
+\chead{\kactl@pagehead}
 \rhead{\thepage}
-%\lhead{}\chead{\thepage}\rhead{}
 \lfoot{}\cfoot{}\rfoot{}
 \fancyheadoffset{0pt}
 \fancyfootoffset{0pt}
@@ -115,26 +126,13 @@
 	\@schapter
 }
 
-% Don't add appendices to the Table of Contents
-% Currently, this disables parts of the local TOC for appendices chapters
-\newboolean{appendixmode}
-\setboolean{appendixmode}{false}
-\let\Oldaddtoc\addcontentsline
-\renewcommand{\addcontentsline}[3]{
-	\ifthenelse{
-		\boolean{appendixmode}\and\equal{#1}{toc}
-	}{}{\Oldaddtoc{#1}{#2}{#3}}
-}
-
-% Redefine appendix
-\renewcommand\appendix{
-	% Change chapter counter to A,B,C,...
-	\setcounter{tocdepth}{8}
-	\setcounter{chapter}{0}
-	\def\thechapter{\Alph{chapter}}
-	% Switch to appendixmode defined above (disables TOC entries)
-	\setboolean{appendixmode}{true}
+% Use the standard appendix numbering (including hyperref's separate
+% anchors), suppressing contents entries within the appendix columns.
+\let\kactl@appendix\appendix
+\renewcommand{\appendix}{%
 	\clearpage
+	\kactl@appendix
+	\let\addcontentsline\@gobblethree
 }
 
 \def\@makechapterhead#1{
@@ -145,18 +143,17 @@
 	\ifnum \c@secnumdepth >\m@ne
 		{\huge\bfseries (\thechapter) \par\nobreak }
 	\fi
-	\startcontents[chapters]
 }
 
 % Leave room for the heading and the start of the first listing.
 \renewcommand\section{\par\myneedspace{10\baselineskip}\@startsection {section}{1}{\z@}%
                                    {-0.5ex \@plus .2ex \@minus .2ex}%
-                                   {.4ex}%
+                                   {.9ex}%
                                    {\normalfont\LARGE\bfseries}}
 
 \renewcommand\subsection{\@startsection{subsection}{2}{\z@}
 	{1ex\@plus .2ex \@minus .3ex}
-	{.2ex}
+	{.7ex}
 	{\normalfont\large\bfseries}}
 
 \renewcommand\subsubsection{\@startsection{subsubsection}{3}{\z@}
@@ -164,33 +161,9 @@
 	{1ex \@plus .2ex}
 	{\normalfont\large\bfseries}}
 
-% Sort accented topic names with their base letters, preserving their display.
-\ExplSyntaxOn
-\cs_new_protected:Npn \kactl@topicindex #1 {
-	\str_set:Nn \l_tmpa_str {#1}
-	\regex_replace_all:nnN {[ÁÀÂÄÃÅáàâäãå]} {a} \l_tmpa_str
-	\regex_replace_all:nnN {[ÉÈÊËéèêë]} {e} \l_tmpa_str
-	\regex_replace_all:nnN {[ÍÌÎÏíìîï]} {i} \l_tmpa_str
-	\regex_replace_all:nnN {[ÓÒÔÖÕŐóòôöõő]} {o} \l_tmpa_str
-	\regex_replace_all:nnN {[ÚÙÛÜŰúùûüű]} {u} \l_tmpa_str
-	\regex_replace_all:nnN {[Çç]} {c} \l_tmpa_str
-	\regex_replace_all:nnN {[Ññ]} {n} \l_tmpa_str
-	\exp_args:Nx \index {\l_tmpa_str @ \exp_not:n {#1}}
-}
-\ExplSyntaxOff
-
-% Index numbered topic headings automatically; starred headings stay out.
-\let\kactl@sect\@sect
-\def\@sect#1#2#3#4#5#6[#7]#8{%
-	\kactl@sect{#1}{#2}{#3}{#4}{#5}{#6}[#7]{#8}%
-	\kactl@topicindex{#7}%
-}
-
 % Match the notebook's three columns and include the index after the appendix.
-\newcommand{\kactl@indexheading}{{\huge\bfseries\indexname\par}\vspace{1em}}
 \renewenvironment{theindex}{%
-	\clearpage
-	\begin{multicols}{3}[\kactl@indexheading]
+	\begin{multicols}{3}
 	\small\parindent\z@\parskip\z@\@plus .3pt\relax
 	\let\item\@idxitem
 }{%
@@ -198,18 +171,14 @@
 	\clearpage
 }
 
-% Register the TOC entry even before makeindex has produced its first output.
+% Typeset the title even before makeindex has run. The page must ship
+% for the contents entry to be written on the first two passes.
 \newcommand{\kactlprintindex}{%
 	\clearpage\phantomsection
-	\Oldaddtoc{toc}{chapter}{\indexname}
+	\addcontentsline{toc}{chapter}{\indexname}%
+	{\huge\bfseries\indexname\par}\vspace{1em}%
 	\printindex
 }
-
-% Styles for local toc
-\titlecontents{localsection}[1.5em]{\small}{}
-	{\small}{\titlerule*[0.8em]{.}\contentspage}
-\titlecontents{localsubsection}[3.8em]{\small}{}
-	{\small}{\titlerule*[0.8em]{.}\contentspage}
 
 % Styles for main toc
 \renewcommand{\chaptermark}[1]{\markboth{\emph{ #1}}{}}
@@ -225,7 +194,8 @@
   \begingroup\normalfont\ttfamily\selectfont\string^%
   \endgroup
 }
-\renewcommand*{\tilde}{\raise.17ex\hbox{\normalfont\ttfamily\char`\~}}
+% T1 has the centered ASCII tilde. The OT1 glyph is an accent.
+\newcommand*{\codetilde}{{\ttfamily\fontencoding{T1}\selectfont\char126}}
 
 % Fatter {} which are more distinguishable from ()
 % Makes pdf compile time 5-10% slower, but probably worth it still?
@@ -249,7 +219,7 @@
 \lstset{language=C++}
 \lstset{morekeywords={alignas,alignof}}
 \lstset{deletedirectives={line}}
-\lstset{frame=t}
+\lstset{frame=t,nolol}
 \lstset{tabsize=2}
 \lstset{showstringspaces=false}
 \lstset{breaklines=true}
@@ -259,13 +229,14 @@
 \lstset{columns=fixed,basewidth=0.5em,keepspaces=true}
 \lstset{basicstyle=\footnotesize\ttfamily}
 \lstset{commentstyle=\ttfamily}
-\lstset{literate={^}{\caret}{1} {~}{\tilde}{1} {\{}{\nicelbrace}{1} {\}}{\nicerbrace}{1}}
+\lstset{literate={^}{\caret}{1} {~}{\codetilde}{1} {\{}{\nicelbrace}{1} {\}}{\nicerbrace}{1}}
 \lstset{emptylines=*1}
 \lstset{inputencoding=utf8}
-\lstset{aboveskip=3pt}
+\lstset{aboveskip=0pt}
 \lstset{belowskip=4pt}
 
-\lstdefinelanguage{raw}{} % Raw language, no keywords.
+% Keep checklists and other literal text free of operator highlighting.
+\lstdefinelanguage{raw}{basicstyle=\footnotesize\ttfamily}
 
 \setlength{\columnseprule}{0.5pt} % Multicol separation line with
 \setlength{\columnsep}{10pt} % Multicol separation margin
@@ -295,20 +266,6 @@
 	\pagestyle{fancy}
 }
 
-% listings allows a column break before its caption. Defer both the page
-% mark and the filename until after that break so the index follows the code.
-\newcommand{\kactlref}[1]{\def\@listingref{\kactl@marklisting{#1}}}
-\newcommand{\kactl@marklisting}[1]{
-	\ifthenelse{\boolean{appendixmode}}{}{
-		\ifnum \value{section} > 0
-			\addcontentsline{ptc}{subsection}{\texttt{#1}\hspace{0.2em}}
-		\else
-			\addcontentsline{ptc}{section}{\texttt{#1}\hspace{0.2em}}
-		\fi
-	}
-	\marks\hdrmark{#1}
-}
-
 % Like \needspace, except with flush bottoms.
 \newcommand{\myneedspace}[1]{%
   \begingroup
@@ -320,111 +277,54 @@
   \endgroup
 }
 
-\newcommand{\kactlimport}[2][]{ % Optional #1 unused; language comes from preprocess.
-	\leftcaption{}\rightcaption{}
-	\setboolean{hasdescription}{false}
-	\setboolean{hasusage}{false}
-	\setboolean{hastime}{false}
-	\setboolean{hasmemory}{false}
-	\setboolean{hasleftcaption}{false}
+\newcommand{\kactlchapter}[1]{\input{\@builddir/chapters/#1.tex}}
+
+% A caption can break away from the preceding paragraph. Write the page
+% and index entry beside the title so both follow the actual listing.
+\newcommand{\kactl@listingtitle}[1]{%
+	\protected@write\@auxout{}{\string\kactlpage{\thepage}{\lst@@caption}}%
+	{\large #1\index{#1@\texttt{#1}}\par}%
+}
+
+% Center each diagram alongside the title and fields as one unit.
+\newcommand{\kactl@withfigure}[2]{%
+	\ifthenelse{\equal{#1}{}}{#2}{%
+		\noindent\begin{minipage}{\dimexpr\linewidth-15mm-2pt\relax}%
+			\setlength{\parskip}{1.5pt}%
+			#2%
+		\end{minipage}\kern2pt%
+		\begin{minipage}{15mm}\includegraphics[width=\linewidth]{#1}\end{minipage}%
+	}%
+}
+
+% Each generated listing supplies its fields, dependencies and checksum
+% together. The filename comes from the existing lstlisting caption.
+\newcommand{\kactllisting}[4][]{%
 	\par\normalfont\normalsize
-	\myneedspace{6\baselineskip}
+	% parskip subtracts this from the space after a section heading.
+	% Our boxed caption doesn't get the usual paragraph skip.
+	\if@nobreak\vskip\parskip\@nobreakfalse\fi
 	\penalty-100
-	\def\@listingtitle{{\large #2\index{#2@\texttt{#2}}\par}}
-	\immediate\input{"\@builddir/listings/\@kactlchapterid/#2.tex"}
+	\def\kactl@fields{%
+		\kactl@withfigure{#1}{%
+			\expandafter\kactl@listingtitle\expandafter{\lst@caption}%
+			#2%
+		}%
+		\par\vspace{1pt}\noindent
+		{\tiny\strut\texttt{#3}\hfill#4\par}%
+	}%
+}
+\renewcommand{\lst@makecaption}[2]{%
+	% Keep the entire caption and the start of the code in one column.
+	\setbox\@tempboxa=\vbox{\kactl@fields}%
+	\myneedspace{\dimexpr\ht\@tempboxa+\dp\@tempboxa+2\baselineskip\relax}%
+	\box\@tempboxa\nobreak
 }
 
-\newcommand{\import}[1]{
-	\input{"\@kactldir/#1"}
-}
-
-\newcommand{\kactlcontentdir}[1]{
-	\def\@kactlbasedir{#1}
-	\def\@kactldir{#1}
-	\def\@kactlchapterid{}
-}
-\kactlcontentdir{.}
-
-\newcommand{\kactlchapter}[1]{
-	\def\@kactldir{\@kactlbasedir/#1}
-	\def\@kactlchapterid{#1}
-	\input{"\@kactldir/chapter.tex"}
-	\def\@kactldir{\@kactlbasedir}
-}
-
-\newcommand{\kactlerror}[1]{
-	\PackageError{kactlpkg}{#1}{}
-}
-
-\newcommand{\kactlwarning}[1]{
-	\PackageWarning{kactlpkg}{#1}
-}
-
-\newboolean{hasleftcaption}
-\newcommand{\leftcaption}[1]{
-	\def\@leftcaption{#1}
-	\setboolean{hasleftcaption}{true}
-}
-\leftcaption{}
-\setboolean{hasleftcaption}{false}
-
-\newcommand{\rightcaption}[1]{
-	\def\@rightcaption{#1}
-}
-\rightcaption{}
-
-\newboolean{hasdescription}
-\newcommand{\defdescription}[1]{
-	\def\@defdescription{#1}
-	\setboolean{hasdescription}{true}
-}
-\defdescription{}
-\setboolean{hasdescription}{false}
-
-\newboolean{hasusage}
-\newcommand{\defusage}[1]{
-	\def\@defusage{\texttt{#1}}
-	\setboolean{hasusage}{true}
-}
-\defusage{}
-\setboolean{hasusage}{false}
-
-\newboolean{hastime}
-\newcommand{\deftime}[1]{
-	\def\@deftime{#1}
-	\setboolean{hastime}{true}
-}
-\deftime{}
-\setboolean{hastime}{false}
-
-\newboolean{hasmemory}
-\newcommand{\defmemory}[1]{
-	\def\@defmemory{#1}
-	\setboolean{hasmemory}{true}
-}
-\defmemory{}
-\setboolean{hasmemory}{false}
-
-
-% Finish each field at its own size so \tiny hash text cannot leak.
 \newcommand{\codeheader}[2]{%
-	\par\begingroup\footnotesize
+	\par\begingroup\footnotesize\raggedright
 	\noindent\textbf{#1:} #2\par
 	\endgroup
 }
 
-\long\def\@makecaption#1#2{
-	\vspace{-3pt}%
-	\@listingref
-	\@listingtitle\nobreak
-	\ifthenelse{\boolean{hasdescription}}{\codeheader{Description}{\@defdescription}}{}
-	\ifthenelse{\boolean{hasusage}}{\codeheader{Usage}{\@defusage}}{}
-	\ifthenelse{\boolean{hasmemory}}{\codeheader{Memory}{\@defmemory}}{}
-	\ifthenelse{\boolean{hastime}}{\codeheader{Time}{\@deftime}}{}
-	\par\nobreak\vspace{2pt}\noindent
-	{\tiny\strut\texttt{\@leftcaption}\hfill\@rightcaption\par}\nobreak
-}
-
-\newcommand{\bigo}[1] {\ensuremath{\mathcal{O} \left( #1 \right)}}
-
-\newcommand{\hardcolumnbreak}{\vfill\null\columnbreak}
+\newcommand{\bigo}[1]{\ensuremath{\mathcal{O} \left( #1 \right)}}

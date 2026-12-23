@@ -1,6 +1,6 @@
 # Notebook content
 
-Source of truth for the printed notebook and the snippets site is `content/`. One preprocess step (`make preprocess` / `python3 -m tools.kactl preprocess`) turns that tree into listings for `pdflatex` and `web/public/snippets.json` for the site. Changing a snippet usually means touching the `.h` (or `.cpp`/`.py`/…), its `\kactlimport` in `chapter.tex`, and often a stress test.
+Edit `content/` for both the printed notebook and the reader. See [the authoring guide](../doc/README) for examples and supported markup. `make check` validates the shared document without producing files.
 
 ## Layout
 
@@ -16,9 +16,9 @@ Team name, members, university, and contest line are also in `content/kactl.tex`
 
 ## Including a snippet
 
-`\kactlimport{File.h}` in that chapter’s `chapter.tex`. Preprocess writes `build/listings/<chapter>/File.h.tex`; `\kactlimport` `\input`s that file. Language is inferred from the filename (`.h` → C++ with header comments; `template.cpp`, `.vimrc`, `hash.sh`, … are treated as raw listings).
+Put `\kactlimport{File.h}` on its own line in the chapter’s `chapter.tex`. Python resolves these imports and generates `build/chapters/<chapter>.tex` and `web/public/snippets.json`. Language is inferred from the filename. `template.cpp`, `.vimrc` and `hash.sh` are raw listings.
 
-Comment the `\kactlimport` line (`% \kactlimport{UnionFind.h}`) to drop the snippet from the PDF. Preprocess still lists it, with `includedInPdf: false`. The site hides those by default and has a toggle to show them.
+Comment the import (`% \kactlimport{UnionFind.h}`) to omit a snippet from the PDF while keeping it in position on the site. The reader shows all snippets by default. Its **PDF snippets only** filter hides excluded entries. One active import takes precedence over commented copies.
 
 `make showexcluded` lists `content/**/*.h` (and `.py`/`.java`) that have no `\kactlimport` at all.
 
@@ -26,11 +26,11 @@ Comment the `\kactlimport` line (`% \kactlimport{UnionFind.h}`) to drop the snip
 
 C++/Java/Python snippets start with a `/** ... */` (or `'''` / `"""`) metadata comment. The preprocessor requires **Author** and **Description**. Known keys:
 
-`Author`, `Date`, `Description`, `Source`, `Time`, `Memory`, `License`, `Status`, `Usage`, `Details`
+`Author`, `Date`, `Description`, `Source`, `Time`, `Memory`, `License`, `Status`, `Usage`, `Details`, `Figure`
 
-Unknown keys are a PDF build error (`\kactlerror`). Description/Usage/Time appear above the listing; `#include`s become the left caption; a 6-char hash and line count become the right caption.
+Unknown or repeated keys are source errors. Use literal code in `Usage`, backticks for inline code, and `$...$` for math. `Time` and `Memory` also recognize balanced `O(...)` expressions. The print caption includes these fields, the description, includes, checksum and line count.
 
-Geometry snippets with a figure use the same glued minipages as upstream KACTL: text in `\begin{minipage}{\dimexpr\linewidth-15mm\relax}` (upstream hard-codes `75mm`) next to a 15mm figure, plus the per-figure `\vspace{-Nmm}` on short descriptions. Do not wrap that in an `\hfill` hbox — the extra gap is what made the diagrams look sparse.
+Write `Figure: ConvexHull` for a diagram or use `\kactlfigure{sphericalCoordinates}` before chapter prose. The generator checks the chapter PDF and matching web PNG with exact capitalization. [Web diagram notes](../web/README.md#diagrams) cover regeneration and alt text. The TeX package positions the 15 mm snippet figures automatically.
 
 Prefer `Status: stress-tested` when there is a matching file under `stress-tests/`.
 
@@ -38,13 +38,12 @@ Prefer `Status: stress-tested` when there is a matching file under `stress-tests
 
 Implemented once in [tools/kactl/snippet.py](../tools/kactl/snippet.py). Before hashing and typesetting:
 
-- Lines containing `exclude-line` are dropped.
-- `include-line` uncomments a `// ` prefix so a line can live commented in the source but print in the PDF.
-- `///` to end-of-line is stripped (and a now-empty line is dropped).
+- `/// exclude-line` drops a line. `/// include-line` removes a `// ` prefix to publish a commented alternative.
+- `///` notes are stripped outside quoted strings. A trailing `/** keep-include */` or equivalent line annotation also works.
 - `#pragma once` is dropped.
-- `#include ...` is dropped from the listing **unless** the line also contains `keep-include` (needed for `<bits/extc++.h>`, `immintrin.h`, etc.). Those includes are still recorded as dependencies.
+- `#include` moves to the caption. Quoted includes resolve relative to the file and drive copying with dependencies. `/// keep-include` keeps the directive in the listing itself and skips dependency expansion.
 
-The 6-char hash is `content/contest/hash.sh`: `cpp -dD -P -fpreprocessed`, strip whitespace, MD5, first 6 chars. Same idea as `:Hash` in `content/contest/.vimrc`.
+[checksum.py](../tools/kactl/checksum.py) follows `content/contest/hash.sh` and `:Hash` in `content/contest/.vimrc`. It runs GCC's `cpp -dD -P -fpreprocessed`, strips whitespace and takes the first six MD5 digits. Web-only generation skips that step.
 
 ## Style
 
@@ -61,7 +60,7 @@ The 6-char hash is `content/contest/hash.sh`: `cpp -dD -P -fpreprocessed`, strip
 3. Add `\kactlimport{YourFile.h}` in that chapter’s `chapter.tex` (or leave it commented if it should stay out of the PDF).
 4. Add a stress test under `stress-tests/<chapter>/` when the algorithm is non-trivial (see [verify.md](verify.md)).
 5. If it is a local addition or replacement of upstream, update [fork.md](fork.md).
-6. Rebuild: `make kactl` or `make web-pdf` for the PDF (both run preprocess). The snippets site picks it up after `make preprocess` (or `npm run dev` / `npm run build`, whose `predev`/`prebuild` call that same Make target).
+6. Run `make check` and rebuild with `make kactl` or `make web-pdf`. The Vite preview automatically refreshes the reader after a save. `make web-index` refreshes just the JSON.
 
 ## Bug review scope
 

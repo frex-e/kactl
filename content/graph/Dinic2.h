@@ -15,7 +15,7 @@
  * \texttt{leftOfMinCut} requires exhausted augmenting paths.
  * If stopped at lim, finish with \texttt{calc(s,t)}.
  * No original caps are stored. For edge e, signed net flow is
- * \texttt{adj[e.to][e.rev].c - original\_rcap}.
+ * `adj[e.to][e.rev].c - original_rcap`.
  * Usually rcap $=0$.
  * See chapter notes for capacity edits between calls.
  * Time: $O(V^2E)$; $O(\min(E^{1/2},V^{2/3})E)$ for unit caps;

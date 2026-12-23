@@ -10,7 +10,7 @@
  *  For minimum, negate slopes, intercepts and answers
  *  (original slopes must then be nonincreasing).
  *  Answers must fit in ll; products of coefficient
- *  differences must fit in signed \texttt{\_\_int128}.
+ *  differences must fit in signed `__int128`.
  *  LineContainer handles arbitrary slopes and queries.
  * Time: $O(1)$ amortized per operation, $O(N+Q)$ total.
  * Memory: $O(N)$

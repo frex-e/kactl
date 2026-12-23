@@ -1,11 +1,11 @@
-\documentclass[10pt, a4paper, notitlepage]{report}
+\documentclass[12pt, a4paper, notitlepage]{report}
+\PassOptionsToPackage{bookmarks=false}{hyperref}
 \usepackage{kactlpkg}
-\kactlcontentdir{content}
 
 \university{Monash}{}{}
 
 \begin{document}
-	\begin{multicols*}{3}
-	\kactlchapter{test-session}
-	\end{multicols*}
+	\begin{multicols}{2}
+	\input{content/test-session/chapter.tex}
+	\end{multicols}
 \end{document}

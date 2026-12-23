@@ -1,356 +1,208 @@
-"""Strip contest annotations, parse snippet headers, hash listings."""
+"""Read snippet sources. Metadata and annotations live only in their own comments."""
 
 from __future__ import annotations
 
-import os
-import shutil
-import subprocess
-import sys
+import re
 import textwrap
-from dataclasses import dataclass, field
-from functools import lru_cache
+from dataclasses import dataclass, field, fields
 from pathlib import Path
+from typing import Literal
 
-from . import REPO_ROOT
-
-KNOWN_COMMANDS = [
-    "Author",
-    "Date",
-    "Description",
-    "Source",
-    "Time",
-    "Memory",
-    "License",
-    "Status",
-    "Usage",
-    "Details",
-]
-REQUIRED_COMMANDS = ["Author", "Description"]
-COMMENT_TYPES = [
-    ("/**", "*/"),
-    ("'''", "'''"),
-    ('"""', '"""'),
-]
-
-# Former \kactlimport[-l ...] flags, keyed by basename.
-LISTINGS_BY_NAME: dict[str, tuple[str, str]] = {
-    "template.cpp": ("raw", "C++"),
-    ".bashrc": ("raw", "bash"),
-    ".vimrc": ("raw", "raw"),
-    "hash.sh": ("raw", "raw"),
-    "troubleshoot.txt": ("raw", "raw"),
-    "techniques.txt": ("raw", "raw"),
-}
-
-LISTINGS_BY_EXT: dict[str, tuple[str, str]] = {
-    "cpp": ("comments", "C++"),
-    "cc": ("comments", "C++"),
-    "c": ("comments", "C++"),
-    "h": ("comments", "C++"),
-    "hpp": ("comments", "C++"),
-    "java": ("comments", "Java"),
-    "kt": ("comments", "Java"),
-    "py": ("comments", "Python"),
-    "ps": ("raw", "raw"),
-    "sh": ("raw", "bash"),
-    "txt": ("raw", "raw"),
-}
-
-CLI_LANG: dict[str, tuple[str, str]] = {
-    "cpp": ("comments", "C++"),
-    "cc": ("comments", "C++"),
-    "c": ("comments", "C++"),
-    "h": ("comments", "C++"),
-    "hpp": ("comments", "C++"),
-    "java": ("comments", "Java"),
-    "kt": ("comments", "Java"),
-    "py": ("comments", "Python"),
-    "ps": ("raw", "raw"),
-    "raw": ("raw", "raw"),
-    "rawcpp": ("raw", "C++"),
-    "sh": ("raw", "bash"),
-    "rawpy": ("raw", "Python"),
-}
-
-SYNTAX_BY_NAME: dict[str, str] = {
-    "template.cpp": "cpp",
-    ".bashrc": "bash",
-    ".vimrc": "plaintext",
-    "hash.sh": "bash",
-    "troubleshoot.txt": "plaintext",
-    "techniques.txt": "plaintext",
-}
-
-SYNTAX_BY_EXT: dict[str, str] = {
-    "cpp": "cpp",
-    "cc": "cpp",
-    "c": "cpp",
-    "h": "cpp",
-    "hpp": "cpp",
-    "java": "java",
-    "kt": "java",
-    "py": "python",
-    "sh": "bash",
-}
-
-SYNTAX_BY_FLAG: dict[str, str] = {
-    "cpp": "cpp",
-    "cc": "cpp",
-    "c": "cpp",
-    "h": "cpp",
-    "hpp": "cpp",
-    "java": "java",
-    "kt": "java",
-    "py": "python",
-    "sh": "bash",
-    "rawcpp": "cpp",
-    "rawpy": "python",
-    "ps": "plaintext",
-    "raw": "plaintext",
-}
+from .richtext import RichText, parse
 
 
-@dataclass
-class ProcessedSnippet:
-    path: Path
-    caption: str
-    mode: str
+@dataclass(frozen=True)
+class Language:
+    mode: Literal["comments", "raw"]
     listings_lang: str
     syntax_lang: str
-    commands: dict[str, str] = field(default_factory=dict)
-    includes: list[str] = field(default_factory=list)
-    code: str = ""
-    hash_prefix: str = ""
-    line_count: int = 0
-    error: str = ""
 
 
-def parse_include(line: str) -> str | None:
-    line = line.strip()
-    if line.startswith("#include"):
-        return line[8:].strip()
-    return None
+_CPP = Language("comments", "C++", "cpp")
+_JAVA = Language("comments", "Java", "java")
+_SHELL = Language("raw", "bash", "bash")
+_RAW = Language("raw", "raw", "plaintext")
+_RAW_CPP = Language("raw", "C++", "cpp")
+
+# File extensions and explicit -l flags share the same rules. A few filenames
+# have a specific presentation, e.g. template.cpp has no metadata comment.
+_LANGUAGES = {
+    "cpp": _CPP,
+    "cc": _CPP,
+    "c": _CPP,
+    "h": _CPP,
+    "hpp": _CPP,
+    "java": _JAVA,
+    "kt": _JAVA,
+    "py": Language("comments", "Python", "python"),
+    "sh": _SHELL,
+    "txt": _RAW,
+    "ps": _RAW,
+    "raw": _RAW,
+    "rawcpp": _RAW_CPP,
+    "rawpy": Language("raw", "Python", "python"),
+    "template.cpp": _RAW_CPP,
+    ".bashrc": _SHELL,
+    ".vimrc": _RAW,
+    "hash.sh": Language("raw", "raw", "bash"),
+}
+UNLISTED_SUFFIXES = {
+    f".{key}" for key, language in _LANGUAGES.items() if language.mode == "comments"
+}
 
 
-def find_start_comment(source: str, start: int | None = None):
-    first = (-1, -1, None)
-    for s, e in COMMENT_TYPES:
-        i = source.find(s, start)
-        if i != -1 and (i < first[0] or first[0] == -1):
-            first = (i, i + len(s), e)
-    return first
+def resolve_language(filename: str, lang_flag: str | None = None) -> Language:
+    key = lang_flag or (filename if filename in _LANGUAGES else Path(filename).suffix[1:])
+    try:
+        return _LANGUAGES[key.lower()]
+    except KeyError:
+        raise ValueError(f"Unknown language {key or filename!r}") from None
 
 
-def ext_of(name: str) -> str:
-    if "." not in name:
-        return ""
-    return name.rsplit(".", 1)[-1]
+@dataclass(frozen=True)
+class Metadata:
+    author: str = ""
+    description: RichText = field(default_factory=list)
+    figure: str = ""
+    usage: str = ""
+    time: RichText = field(default_factory=list)
+    memory: RichText = field(default_factory=list)
+    status: str = ""
+    source: str = ""
+    license: str = ""
+    date: str = ""
+    details: str = ""
 
 
-def resolve_language(filename: str, lang_flag: str | None = None) -> tuple[str, str]:
-    """Return (mode, listings_lang). mode is 'comments' or 'raw'."""
-    if lang_flag:
-        key = lang_flag.lower()
-        if key not in CLI_LANG:
-            raise ValueError("Unknown language: " + str(lang_flag))
-        return CLI_LANG[key]
-    if filename in LISTINGS_BY_NAME:
-        return LISTINGS_BY_NAME[filename]
-    ext = ext_of(filename).lower()
-    if ext in LISTINGS_BY_EXT:
-        return LISTINGS_BY_EXT[ext]
-    if ext in CLI_LANG:
-        return CLI_LANG[ext]
-    raise ValueError("Unknown language: " + str(ext or filename))
+@dataclass(frozen=True)
+class ProcessedSnippet:
+    path: Path
+    language: Language
+    metadata: Metadata
+    code: str
+    includes: list[str]
+
+    @property
+    def line_count(self) -> int:
+        return len(self.code.splitlines())
 
 
-def resolve_syntax_language(filename: str, lang_flag: str | None = None) -> str:
-    """Return a target-neutral syntax id without inferring it in the web app."""
-    if lang_flag:
-        return SYNTAX_BY_FLAG.get(lang_flag.lower(), "plaintext")
-    if filename in SYNTAX_BY_NAME:
-        return SYNTAX_BY_NAME[filename]
-    return SYNTAX_BY_EXT.get(ext_of(filename).lower(), "plaintext")
+_FIELD_NAMES = {f.name.capitalize(): f.name for f in fields(Metadata)}
+_FIELD = re.compile(r"([A-Z][\w-]*):(?!:)\s*(.*)")
 
 
-@lru_cache(maxsize=1)
-def hash_preprocessor() -> str:
-    # Apple's cpp rejects -fpreprocessed, making every listing hash empty input.
-    if sys.platform == "darwin":
-        for version in (15, 14, 13):
-            cpp = shutil.which(f"cpp-{version}")
-            if cpp:
-                return cpp
-    return "cpp"
+def _field_value(path: Path, name: str, start: int, lines: list[str]) -> str | RichText:
+    if name == "usage":
+        # The first line can follow Usage: directly. Dedent only continuation
+        # lines so that the relative indentation of literal code survives.
+        rest = textwrap.dedent("\n".join(lines[1:])).expandtabs(2)
+        return f"{lines[0]}\n{rest}".strip()
+    value = "\n".join(line.strip() for line in lines)
+    if name in {"description", "time", "memory"}:
+        return parse(value, complexity=name != "description", path=path, start_line=start)
+    return value.strip()
 
 
-def hash_source(code: str) -> str:
-    script = REPO_ROOT / "content" / "contest" / "hash.sh"
-    p = subprocess.Popen(
-        ["sh", str(script)],
-        env={"CPP": hash_preprocessor(), **os.environ},
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        encoding="utf-8",
-        cwd=str(REPO_ROOT),
-    )
-    hsh, _ = p.communicate(code)
-    return hsh.split(None, 1)[0]
+def _parse_metadata(path: Path, header: str, first_line: int) -> Metadata:
+    values: dict[str, tuple[int, list[str]]] = {}
+    current: list[str] | None = None
+    for n, raw in enumerate(header.splitlines(), first_line):
+        stripped = raw.lstrip()
+        # A field starts at the comment margin. Indented code can contain
+        # labels such as "Done:" and qualified names such as "T::f()".
+        line = stripped[1:].removeprefix(" ") if stripped.startswith("*") else raw
+        match = _FIELD.match(line.lstrip())
+        if match and (match[1] in _FIELD_NAMES or not line[0].isspace()):
+            key, value = match.groups()
+            name = _FIELD_NAMES.get(key)
+            if not name:
+                raise ValueError(f"{path}:{n}: Unknown metadata field {key}")
+            if name in values:
+                raise ValueError(f"{path}:{n}: Duplicate metadata field {key}")
+            current = [value]
+            values[name] = n, current
+        elif current is not None:
+            current.append(line.rstrip())
+        elif line.strip():
+            raise ValueError(f"{path}:{n}: Expected a metadata field")
+
+    missing = [k for k in ("Author", "Description") if k.lower() not in values]
+    if missing:
+        raise ValueError(f"{path}:{first_line}: Missing {', '.join(missing)}")
+    return Metadata(**{
+        name: _field_value(path, name, line, lines)
+        for name, (line, lines) in values.items()
+    })
 
 
-def command_value(command: str, value: str) -> str:
-    if command != "Usage":
-        return value.lstrip()
-    # The first line may follow "Usage:" directly. Remove the comment margin
-    # from continuation lines while retaining indentation inside code examples.
-    first, _, rest = value.partition("\n")
-    return "\n".join(filter(None, (first, textwrap.dedent(rest).expandtabs(2)))).strip()
+# A marker is either a /// comment or a standalone trailing block annotation.
+# Skip quoted literals so URLs, marker names and slashes in examples survive.
+_ANNOTATION = re.compile(
+    r'"(?:\\.|[^"\\])*"'
+    r"|'(?:\\.|[^'\\])*'"
+    r"|///(.*)"
+    r"|/\*\*\s*(exclude-line|include-line|keep-include)\s*\*/\s*$"
+)
+_INCLUDE = re.compile(r'#\s*include\s*("[^"]+"|<[^>]+>)')
 
 
-def process_with_comments(
-    path: Path,
-    caption: str,
-    listings_lang: str,
-    syntax_lang: str,
-    text: str,
-) -> ProcessedSnippet:
-    error = ""
-    includelist: list[str] = []
-    nlines: list[str] = []
-    for line in text.splitlines():
-        if "exclude-line" in line:
+def _split_annotation(line: str) -> tuple[str, set[str]]:
+    for match in _ANNOTATION.finditer(line):
+        if match.lastindex:
+            note = match[match.lastindex]
+            return line[:match.start()].rstrip(), {s.strip() for s in note.split(",")}
+    return line.rstrip(), set()
+
+
+def _listing(path: Path, source: str, first_line: int) -> tuple[str, list[str]]:
+    code: list[str] = []
+    includes: list[str] = []
+    for n, raw in enumerate(source.splitlines(), first_line):
+        line, flags = _split_annotation(raw)
+        if "exclude-line" in flags or (not line and raw.strip()):
             continue
-        if "include-line" in line:
-            line = line.replace("// ", "", 1)
-        had_comment = "///" in line
-        keep_include = "keep-include" in line
-        line = line.split("///")[0].rstrip()
-        if line == "#pragma once":
+        if "include-line" in flags:
+            line, count = re.subn(r"^(\s*)// ?", r"\1", line)
+            if not count:
+                raise ValueError(f"{path}:{n}: include-line requires a // prefix")
+
+        stripped = line.lstrip()
+        if re.fullmatch(r"#\s*pragma\s+once\s*(?://.*)?", stripped):
             continue
-        if had_comment and not line:
-            continue
-        include = parse_include(line)
-        if include is not None and not keep_include:
-            includelist.append(include)
-            continue
-        nlines.append(line)
-
-    source = "\n".join(nlines)
-    nsource = ""
-    start, start2, end_str = find_start_comment(source)
-    end = 0
-    commands: dict[str, str] = {}
-    while start >= 0 and not error:
-        nsource = nsource.rstrip() + source[end:start]
-        end = source.find(end_str, start2)
-        if end < start:
-            error = "Invalid %s %s comments." % (source[start:start2], end_str)
-            break
-        comment = source[start2:end].strip()
-        end += len(end_str)
-        start, start2, end_str = find_start_comment(source, end)
-
-        command = None
-        value = ""
-        for raw_line in comment.split("\n"):
-            allow_command = False
-            cline = raw_line.strip()
-            if cline.startswith("*"):
-                cline = cline[1:].strip()
-                allow_command = True
-            ind = cline.find(":")
-            if (
-                allow_command
-                and ind != -1
-                and " " not in cline[:ind]
-                and cline
-                and cline[0].isalpha()
-                and cline[0].isupper()
-            ):
-                if command:
-                    if command not in KNOWN_COMMANDS:
-                        error = error + "Unknown command: " + command + ". "
-                    commands[command] = command_value(command, value)
-                command = cline[:ind]
-                value = cline[ind + 1 :].strip()
-            else:
-                if command == "Usage":
-                    cline = raw_line.lstrip()[1:] if allow_command else raw_line
-                value = value + "\n" + cline
-        if command:
-            if command not in KNOWN_COMMANDS:
-                error = error + "Unknown command: " + command + ". "
-            commands[command] = command_value(command, value)
-    for rcommand in sorted(set(REQUIRED_COMMANDS) - set(commands)):
-        error = error + "Missing command: " + rcommand + ". "
-    if end >= 0:
-        nsource = nsource.rstrip() + source[end:]
-    nsource = nsource.strip()
-
-    hash_prefix = ""
-    if not error and listings_lang in ("C++", "Java"):
-        hash_prefix = hash_source(nsource) + ", "
-
-    line_count = len(nsource.split("\n")) if nsource else 0
-    return ProcessedSnippet(
-        path=path,
-        caption=caption,
-        mode="comments",
-        listings_lang=listings_lang,
-        syntax_lang=syntax_lang,
-        commands=commands,
-        includes=includelist,
-        code=nsource,
-        hash_prefix=hash_prefix,
-        line_count=line_count,
-        error=error,
-    )
-
-
-def process_raw(
-    path: Path,
-    caption: str,
-    listings_lang: str,
-    syntax_lang: str,
-    text: str,
-) -> ProcessedSnippet:
-    code = text.strip()
-    return ProcessedSnippet(
-        path=path,
-        caption=caption,
-        mode="raw",
-        listings_lang=listings_lang,
-        syntax_lang=syntax_lang,
-        code=code,
-        line_count=len(code.split("\n")) if code else 0,
-    )
+        if re.match(r"#\s*include\b", stripped):
+            if "keep-include" not in flags:
+                match = _INCLUDE.match(stripped)
+                if not match:
+                    raise ValueError(f"{path}:{n}: Expected a quoted or system include")
+                includes.append(match[1])
+                continue
+        elif "keep-include" in flags:
+            raise ValueError(f"{path}:{n}: keep-include requires #include")
+        code.append(line)
+    return "\n".join(code).strip(), includes
 
 
 def process_path(path: Path, lang_flag: str | None = None) -> ProcessedSnippet:
-    caption = path.name
     try:
-        mode, listings_lang = resolve_language(path.name, lang_flag)
-    except ValueError as err:
-        return ProcessedSnippet(
-            path=path,
-            caption=caption,
-            mode="raw",
-            listings_lang="raw",
-            syntax_lang="plaintext",
-            error=str(err),
-        )
-    syntax_lang = resolve_syntax_language(path.name, lang_flag)
-    try:
+        language = resolve_language(path.name, lang_flag)
         text = path.read_text(encoding="utf-8")
-    except OSError:
-        return ProcessedSnippet(
-            path=path,
-            caption=caption,
-            mode=mode,
-            listings_lang=listings_lang,
-            syntax_lang=syntax_lang,
-            error="Could not read source.",
-        )
-    if mode == "raw":
-        return process_raw(path, caption, listings_lang, syntax_lang, text)
-    return process_with_comments(path, caption, listings_lang, syntax_lang, text)
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{path}:1: {error}") from error
+
+    if language.mode == "raw":
+        return ProcessedSnippet(path, language, Metadata(), text.strip(), [])
+
+    # Only the initial documentation comment contains metadata. Later
+    # docstrings, examples and ordinary comments are part of the listing.
+    source = text.lstrip()
+    first_line = text.count("\n", 0, len(text) - len(source)) + 1
+    opener = source[:3]
+    if opener not in ("/**", "'''", '"""'):
+        raise ValueError(f"{path}:{first_line}: Expected a metadata comment")
+    closer = "*/" if opener == "/**" else opener
+    header, end, body = source[3:].partition(closer)
+    if not end:
+        raise ValueError(f"{path}:{first_line}: Unterminated metadata comment")
+    metadata = _parse_metadata(path, header, first_line)
+    code, includes = _listing(path, body, first_line + header.count("\n"))
+    return ProcessedSnippet(path, language, metadata, code, includes)

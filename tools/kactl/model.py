@@ -1,82 +1,53 @@
-"""Presentation-neutral document model shared by the PDF and web adapters."""
+"""A notebook is an ordered sequence of chapters. Each snippet occurs once."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, TypedDict
+from typing import Iterator
 
+from .richtext import RichText
 from .snippet import ProcessedSnippet
 
 
-class HeadingBlock(TypedDict):
-    type: Literal["heading"]
+@dataclass(frozen=True)
+class Heading:
     id: str
-    chapter: str
-    level: int
     title: str
-    searchText: str
-
-
-class ProseBlock(TypedDict):
-    type: Literal["prose"]
-    id: str
-    chapter: str
-    latex: str
-    searchText: str
-
-
-class SnippetBlock(TypedDict):
-    type: Literal["snippet"]
-    id: str
-    chapter: str
-    includedInPdf: bool
-
-
-DocumentBlock = HeadingBlock | ProseBlock | SnippetBlock
+    level: int
+    starred: bool = False
 
 
 @dataclass(frozen=True)
-class Chapter:
+class Prose:
     id: str
-    title: str
+    content: RichText
+    figure: str = ""
 
 
 @dataclass(frozen=True)
 class Snippet:
     id: str
-    chapter: str
-    processed: ProcessedSnippet
+    source: ProcessedSnippet
     included_in_pdf: bool
+    dependencies: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Chapter:
+    id: str
+    blocks: list[Heading | Prose | Snippet]
+
+    @property
+    def title(self) -> str:
+        return next(b.title for b in self.blocks if isinstance(b, Heading) and b.level == 1)
 
 
 @dataclass(frozen=True)
 class Document:
-    """One parsed content tree, before either output adapter formats it."""
-
     chapters: list[Chapter]
-    snippets: list[Snippet]
-    blocks: list[DocumentBlock]
 
-    def __post_init__(self) -> None:
-        snippet_ids = [snippet.id for snippet in self.snippets]
-        if len(snippet_ids) != len(set(snippet_ids)):
-            raise ValueError("Duplicate snippet ids in document model")
-
-        block_ids = [
-            block["id"] for block in self.blocks if block["type"] == "snippet"
-        ]
-        if len(block_ids) != len(set(block_ids)):
-            raise ValueError("Duplicate snippet blocks in document model")
-        if set(block_ids) != set(snippet_ids):
-            raise ValueError("Snippet records and document blocks do not match")
-
-        included = {
-            snippet.id: snippet.included_in_pdf for snippet in self.snippets
-        }
-        for block in self.blocks:
-            if block["type"] != "snippet":
-                continue
-            if block["includedInPdf"] != included[block["id"]]:
-                raise ValueError(
-                    f"PDF inclusion differs for snippet {block['id']}"
-                )
+    def snippets(self) -> Iterator[Snippet]:
+        for chapter in self.chapters:
+            for block in chapter.blocks:
+                if isinstance(block, Snippet):
+                    yield block

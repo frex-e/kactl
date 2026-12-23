@@ -11,7 +11,7 @@
  *  count(l,r,lo,hi) counts $lo \le a_i < hi$.
  *  Value range $[lo,hi)$: lo included, hi excluded.
  *  Counts allow empty ranges. Thresholds are ll so x+1LL
- *  is safe for inclusive bounds, even at \texttt{INT\_MAX}.
+ *  is safe for inclusive bounds, even at `INT_MAX`.
  * Usage:
  *  WaveletTree w({5, 1, 5, -2, 7});
  *  w.kth(1, 5, 1); // 1: sorted subarray is -2,1,5,7
