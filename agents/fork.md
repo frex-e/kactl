@@ -35,7 +35,7 @@ Compile/test scripts prefer `g++-15` via [doc/scripts/cxx.sh](../doc/scripts/cxx
 
 **Offline dynamic connectivity.** [content/data-structures/OfflineDynamicConnectivity.h](../content/data-structures/OfflineDynamicConnectivity.h) is sequential: `toggle(u, v)` adds or deletes an undirected edge, `query()` records a component-count snapshot, `ans()` returns answers. Only `query()` advances time; times (including `add(l,r,e)` bounds) are zero-based query indices. $q$ is an upper bound on the number of `query` calls.
 
-**Binary trie.** [content/various/BinaryTrie.h](../content/various/BinaryTrie.h) is a pointer trie with set insert/erase, multiset `insert<1>`, XOR-min/max, XOR-count, lazy XOR-all, mex, `each`, and merge. `count(x)` counts copies of a value after lazy XOR-all. `countLG<0>(xr, k)` counts values with `(value ^ xr) < k`; `countLG<1>(xr, k)` counts those with `(value ^ xr) > k`. XOR queries (`minxor`/`maxxor`/`countLG`/`mex`) take `xr` (default 0). `each(f)` calls `f(x, cnt)` for each stored value. `merge` is set-union (so `cnt`/`mex` stay unique after overlapping `insert`s) and destroys the other trie (safe to delete); `merge<1>` adds multiplicities from `insert<1>`. Values are in $[0,2^{30})$.
+**Binary trie.** [BinaryTrie.h](../content/various/BinaryTrie.h) stores distinct values in $[0,2^{30})$. Use `update(x,+1)` to insert and `update(x,-1)` to erase. Queries operate on each stored value XORed with the query mask. `countLess(x,k)` accepts thresholds through $2^{30}$ inclusive. `merge(o)` takes the union and empties the source. Keep any global XOR mask externally and align masks before merging.
 
 **Geometry.** [Point.h](../content/geometry/Point.h) defines `pp = complex<double>` and free `dotp`, `crossp`, `orient`, `perp`, `dist` helpers. All geometry snippets use `pp`; rewrite it and dependent numeric types manually when exact integer geometry is needed. Sorting/sets use `PointLess`, not an added `std` overload. `Angle` stores a complex direction plus a turn count. `Point3D` remains separate because complex numbers represent only two coordinates.
 
@@ -51,13 +51,11 @@ When porting an upstream patch, rebase it onto these APIs rather than overwritin
 | `content/data-structures/CartesianTree.h` | linear min Cartesian tree; parent/left/right indices, leftmost tie-breaking |
 | `content/data-structures/Rope.h` | GNU rope API reference: editable sequences, shared snapshots, substring and concatenation |
 | `content/data-structures/WaveletTree.h` | static range kth, countLess, and value-range count; compressed signed int values, half-open bounds, 64-bit thresholds |
-| `content/data-structures/PrefixSum.h` | static box sums with runtime dimension count and per-axis widths; flat row-major input, half-open bounds |
 | `content/contest/Random.h` | RNG + random ints / shuffle / odd hash bases |
 | `content/contest/Input.h` | `scanf` type specifiers, bounded strings, whitespace, and assignment counts |
 | `content/contest/Output.h` | binary output, precision, padding/alignment with streams and `std::format`, plus `printf` type specifiers and runtime width/precision |
 | `content/data-structures/UnorderedMap-codeforces.h` | web-only standard `unordered_map` with a per-run randomized SplitMix64 hash for Codeforces |
-| `content/various/BinaryTrie.h` | insert/`insert<1>`/erase, count, XOR-min/max, countLG, lazy XOR, mex, each, set-union merge / `merge<1>` |
-| `content/various/SparseLazySegmentTree.h` | implicit lazy tree with point set |
+| `content/various/BinaryTrie.h` | set update, minxor, mex, countLess, destructive union |
 | `content/data-structures/LiChao.h` | min Li Chao (kept alongside `LineContainer.h`) |
 | `content/data-structures/MonotonicCHT.h` | max CHT with nondecreasing slopes and queries; linear total time, 128-bit comparisons (from cactl) |
 | `content/number-theory/LinearSieve.h` | linear sieve + least prime factor (kept alongside Eratosthenes) |
@@ -66,8 +64,6 @@ When porting an upstream patch, rebase it onto these APIs rather than overwritin
 | `content/numerical/XORBasis.h` | incremental unsigned XOR basis (kept alongside `SolveLinearBinary.h`) |
 | `content/numerical/QuadRoots.h` | stable real quadratic roots (from cactl / cp-geo) |
 | `content/numerical/Lagrange.h` | modular Lagrange evaluation from consecutive samples; template prime modulus, signed query indices |
-| `content/various/MinPlusConvolution.h` | min-plus convolution (SMAWK / border; from cactl; untested) |
-| `content/various/BigInt.h` | fixed-width unsigned base-10^9 bigint (adapted from cactl); linear decimal parsing/formatting, modular add/subtract, small-integer multiply/divide/remainder |
 | `content/various/MemoryUsage.h` | `getrusage` peak RSS (lifetime, not current) |
 | `content/various/Pragmas.h` | pasteable GCC pragmas |
 | `content/geometry/HalfplaneIntersection.h` | half-plane intersection (left of $s\to e$) |
@@ -78,7 +74,6 @@ When porting an upstream patch, rebase it onto these APIs rather than overwritin
 | `content/various/PersistentSegmentTree.h` | persistent implicit lazy tree with point set; moved from data structures |
 | `content/data-structures/OfflineDynamicConnectivity.h` | D\&C on time + rollback DSU (toggle/query/ans) |
 | `content/data-structures/StaticRangeQuery.h` | disjoint sparse table, any associative op |
-| `content/various/SegmentTreeBeats.h` | range chmin/chmax/add + sum/min/max (USACO Guide) |
 | `content/various/SparseSegmentTree2d.h` | online sparse 2D tree: point assignment, half-open rectangle queries, customizable commutative aggregate |
 | `content/various/LinkCutTree.h` | moved from graph; one `LinkCut` struct with editable aggregate and lazy hooks (default add+sum), including tag shift/reversal for directed, position-dependent updates |
 | `content/data-structures/MonotonicMap.h` | prefix/suffix min/max with insertions (monotonic map) |
@@ -116,6 +111,7 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 | `content/numerical/NumberTheoreticTransform.h` | shared modular exponentiation; convolution uses the smallest sufficient power-of-two transform, including at the $2^{23}$ coefficient limit |
 | `content/numerical/BerlekampMassey.h`, `MatrixInverse-mod.h` | template modulus (default 10^9+7); use shared modular exponentiation |
 | `content/graph/GeneralMatching.h` | local modulus passed to matrix inversion and modular exponentiation |
+| `content/graph/MinimumVertexCover.h` | Uses Hopcroft–Karp for bipartite matching. |
 | `content/data-structures/HashMap.h` | shared `chash` for PBDS and standard `unordered_map`, with optional per-run randomization |
 | `content/data-structures/Treap.h` | generic aggregate and lazy update; defaults to range add/sum |
 | `content/graph/HLD.h` | uses `LazyUpdateTree`; converts half-open HLD ranges to inclusive `[l, r-1]` |
@@ -128,7 +124,7 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 | `content/various/chapter.tex` | tree snippets and min-plus convolution directly in Various; builtins, pragmas, memory |
 | `content/data-structures/chapter.tex` | trees / Li Chao / trie / persistent / dyncon / static RQ / monotonic map |
 | `content/numerical/chapter.tex` | RREF, XOR basis, QuadRoots, MatrixInverse-mod; Fourier → Convolutions |
-| `content/strings/chapter.tex` | Hashing-codeforces in the PDF (alongside `Hashing.h`) |
+| `content/strings/chapter.tex` | `Hashing-codeforces.h` is online only. The PDF retains `Hashing.h`. |
 | `content/geometry/chapter.tex` | half-plane intersection; remaining upstream snippets in the PDF (`LineProjectionReflection`, `CircleLine`, `PolygonUnion`, `ManhattanMST`, `DelaunayTriangulation`); geometry is last before appendix |
 | `content/geometry/*.h` | double coordinates and free predicates; `arg` macro removed |
 | `content/geometry/PolygonArea.h`, `PolygonCenter.h` | local coordinates avoid cancellation after large translations |
@@ -158,7 +154,6 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 - `stress-tests/various/SIMD.cpp`: signed extremes, vector/scalar boundaries, and random filtered dot products; skips non-x86/AVX2 hosts
 - `stress-tests/graph/Reroot.cpp`: distance sums against BFS from every vertex; paths, stars, random trees, shuffled adjacency lists, and repeated runs with different traversal roots
 - `stress-tests/numerical/Lagrange.cpp`: exhaustive small-field polynomials, randomized Horner comparisons, signed and large indices, and sums of powers
-- `stress-tests/various/BigInt.cpp`: decimal-digit and native 128-bit oracles; parsing/formatting, modular arithmetic, small-integer multiplication/division/remainder, aliasing, carries/borrows, and long input
 - `stress-tests/various/EulerTourTree.cpp`: naive forest comparisons, treap/tour invariants, edge recycling, large paths and stars
 
 - `stress-tests/data-structures/LazySegmentTree.cpp` rewritten for `LazyUpdateTree`
@@ -166,7 +161,7 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 - `stress-tests/graph/Dinic2.cpp`: brute min-cut and Dinic comparisons, residual pairs and conservation, self-loops, reverse/parallel edges, flow limits, capacity edits, and 64-bit capacities
 - `stress-tests/various/LinkCutTree.cpp` covers link/cut connectivity plus path sum/add, point set, and rooted LCA
 - `stress-tests/various/LinkCutTreeHooks.cpp` checks noncommutative weighted path aggregates and position-dependent affine tags against a naive forest, including reversed updates, assignment/composition, rerooting, link/cut, point set, and LCA
-- New stress tests: SparseLazySegmentTree, LiChao, MonotonicCHT, BinaryTrie, KnuthDP, XORBasis, RREF, QuadRoots, LinearSieve, Mobius, HalfplaneIntersection, Centroid, PersistentSegmentTree, FloorBlocks, OfflineDynamicConnectivity, StaticRangeQuery, MonotonicMap, Blossom, SegmentTreeBeats, DominatorTree, SteinerTree, PrimitiveRoot, Yen
+- New stress tests: LiChao, MonotonicCHT, BinaryTrie, KnuthDP, XORBasis, RREF, QuadRoots, LinearSieve, Mobius, HalfplaneIntersection, Centroid, PersistentSegmentTree, FloorBlocks, OfflineDynamicConnectivity, StaticRangeQuery, MonotonicMap, Blossom, DominatorTree, SteinerTree, PrimitiveRoot, Yen
 - `stress-tests/strings/SuffixArray.cpp` also checks rank, `getLCP`, and `cmpSubstr`, including nonzero bytes through 255 and bounded substring comparisons
 
 - Geometry stress tests use complex coordinates; `ComplexGeometry`, `Angle`, and `kdTree` cover primitives, integer precision, floating hulls, cross-header use, rotations, transformations, and nearest-neighbor queries.

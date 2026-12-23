@@ -1,16 +1,6 @@
 #include "../utilities/template.h"
-
 #include "../../content/data-structures/LazySegmentTree.h"
-
-namespace sparse {
-#include "../../content/various/SparseLazySegmentTree.h"
-}
-namespace persist {
 #include "../../content/various/PersistentSegmentTree.h"
-}
-
-using persist::Node;
-using Sparse = sparse::Node;
 
 static_assert(Node::id == INT_MIN);
 
@@ -48,9 +38,8 @@ void testSmall(int n, int iters) {
 	}
 }
 
-void testVsSparse(int n, int iters) {
+void testVsLazy(int n, int iters) {
 	Node* p = new Node();
-	Sparse sp;
 	LazyUpdateTree tr(n);
 	vi v(n);
 	rep(it,0,iters) {
@@ -60,14 +49,12 @@ void testVsSparse(int n, int iters) {
 			if (l > r) swap(l, r);
 			int x = rand() % 11 - 5;
 			p = p->update(0, n - 1, l, r, x);
-			sp.update(0, n - 1, l, r, x);
 			tr.update(l, r, x);
 			rep(i,l,r+1) v[i] += x;
 		} else if (op == 1) {
 			int i = rand() % n;
 			int x = rand() % 21 - 10;
 			p = p->set(0, n - 1, i, x);
-			sp.set(0, n - 1, i, x);
 			tr.set(i, x);
 			v[i] = x;
 		} else {
@@ -76,7 +63,6 @@ void testVsSparse(int n, int iters) {
 			int exp = INT_MIN;
 			rep(i,l,r+1) exp = max(exp, v[i]);
 			assert(p->query(0, n - 1, l, r) == exp);
-			assert(sp.query(0, n - 1, l, r) == exp);
 			assert(tr.query(l, r) == exp);
 		}
 	}
@@ -103,7 +89,7 @@ void testLargeDomain() {
 
 int main() {
 	rep(n,1,30) testSmall(n, 4000);
-	rep(n,1,30) testVsSparse(n, 4000);
+	rep(n,1,30) testVsLazy(n, 4000);
 	testLargeDomain();
 	cout << "Tests passed!" << endl;
 }

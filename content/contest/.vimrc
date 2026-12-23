@@ -1,17 +1,6 @@
-set smartindent
-set splitright
-syntax on
-set tabstop=2
-set shiftwidth=2
-set number
-set smartcase
-set incsearch
-set hlsearch
-set mouse=a
-set clipboard=unnamedplus
+se si spr ts=2 sw=2 nu scs is hls mouse=a cb=unnamedplus
+syn on
 
-" Select region and then type :Hash to hash your selection.
-" Useful for verifying that there aren't mistypes.
-ca Hash w !cpp -dD -P -fpreprocessed \| tr -d '[:space:]' \
- \| sh -c 'if command -v md5sum >/dev/null; then md5sum; else md5 -q; fi' \
- \| cut -c-6
+" Select lines, then :Hash
+ca Hash w !cpp -dD -P -fpreprocessed\|tr -d '[:space:]'
+	\\|(md5sum 2>/dev/null\|\|md5 -q)\|cut -c-6

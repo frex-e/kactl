@@ -12,6 +12,7 @@ The static Vite and React reader lives in `web/`. See [the site README](../web/R
 ## Behavior
 
 - [search.ts](../web/src/lib/search.ts) indexes filenames, usage, code, descriptions, chapter headings and prose. The [worker](../web/src/lib/search.worker.ts) runs MiniSearch. Keep [DocumentView](../web/src/components/DocumentView.tsx) memoized so typing does not repeatedly typeset the document.
+- Search splits compound identifiers so `segmenttree` finds `LazySegmentTree` and `PersistentSegmentTree`.
 - [copy.ts](../web/src/lib/copy.ts) walks quoted include dependencies in topological order. `npm run test:copy` compiles and runs copied bundles through those helpers with GCC.
 - `#/<id>` opens a chapter, heading or snippet. `#/all/<id>` opens the continuous reader. The default view shows all snippets. **PDF snippets only** filters both the reader and search. A direct link to an excluded snippet reveals it.
 

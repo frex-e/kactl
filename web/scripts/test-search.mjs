@@ -22,7 +22,7 @@ try {
     const hits = searchDocument(engine, query)
     assert.equal(hits[0], 'data-structures/SegmentTree.h', query)
     assert(hits.includes('data-structures/LazySegmentTree.h'))
-    assert(hits.includes('various/SparseLazySegmentTree.h'))
+    assert(hits.includes('various/PersistentSegmentTree.h'))
     assert(!hits.includes('geometry/OnSegment.h'))
     assert(!hits.includes('strings/SuffixTree.h'))
   }

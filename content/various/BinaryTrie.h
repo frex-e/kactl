@@ -3,126 +3,69 @@
  * Date: 2026-08-28
  * License: CC0
  * Source: https://github.com/caterpillow/cactl Trie.h
- * Description: Binary trie on $[0,2^B)$:
- *  0 included, $2^B$ excluded. Set \texttt{insert}/
- *  \texttt{erase}, multiset \texttt{insert<1>}, XOR-min/max,
- *  count $x\oplus y<k$ (\texttt{countLG<0>}) or $>k$
- *  (\texttt{countLG<1>}), lazy XOR-all, mex (set).
- *  Both countLG variants exclude equality to k.
- *  Requires $0\le xr,k<2^B$ for countLG. For $k=2^B$,
- *  the less-than count is cnt and greater-than count is 0.
- *  \texttt{count(x)} counts copies of $x$.
- *  \texttt{kth(k)}: 0-indexed kth smallest (with repeats),
- *  requires $0 \le k < \texttt{cnt}$.
- *  XOR queries take $xr$ (default 0). \texttt{cnt} is the
- *  size. \texttt{each}($f$) calls $f(x,\texttt{cnt})$. \texttt{merge}
- *  is set-union (destroys $o$; safe to delete);
- *  \texttt{merge<1>} adds counts. mex needs unique values.
- *  mex requires a missing value in $[0,2^B)$. If the set
- *  contains all $2^B$ values, return $2^B$ separately;
- *  the routine below would return $2^B-1$.
- * Time: $O(B)$ per op
+ * Description: Set of $B$-bit integers. update(x,+1) inserts,
+ *  update(x,-1) erases. For $0\le x,k<2^B$, query values
+ *  $y=v\oplus x$ over stored $v$: minxor gives the minimum
+ *  (0 if empty), mex the first missing, countLess(x,k)
+ *  counts $y<k$ (also accepts $k=2^B$). merge empties o.
+ *  For XOR-all, XOR a running mask into x on updates and
+ *  queries. Merge only with equal masks. Do not copy tries.
+ * Usage:
+ * int m = (1 << B) - 1; // inside trie
+ * m ^ minxor(x ^ m); // max XOR if nonempty
+ * cnt - countLess(x, k+1); // count y > k
+ * Time: $O(B)$, merge visits only shared prefixes.
  * Status: stress-tested
  */
 #pragma once
 
-// Only implement required functions
 struct BinaryTrie {
 	using T = BinaryTrie;
 	static const int B = 30;
-	int cnt = 0, lazy = 0;
+	int cnt = 0;
 	T *c[2] = {};
-	T*& ch(int b) {
-		return c[b] ? c[b] : c[b] = new T();
-	}
+	~BinaryTrie() { delete c[0]; delete c[1]; }
 	int cc(int b) { return c[b] ? c[b]->cnt : 0; }
-	void push(int i) {
-		if (!lazy) return;
-		if (i && (lazy >> (i - 1) & 1)) swap(c[0], c[1]);
-		rep(b,0,2) if (c[b]) c[b]->lazy ^= lazy;
-		lazy = 0;
+	void update(int x, int d, int i = B) {
+		// Multiset: use cnt += d here, cnt + o.cnt instead
+		// of 1 at merge leaves. mex needs distinct counts.
+		if (!i) { cnt = d > 0; return; }
+		T*& p = c[x >> --i & 1];
+		if (!p && d < 0) return;
+		if (!p) p = new T();
+		p->update(x, d, i);
+		if (!p->cnt) delete p, p = nullptr;
+		cnt = cc(0) + cc(1);
 	}
-	void xorAll(int x) { lazy ^= x; }
-	template<int ms = 0>
-	int insert(int x, int i = B) {
-		push(i);
-		if (!i) return !ms && cnt ? 0 : (++cnt, 1);
+	int minxor(int x = 0, int i = B) {
+		if (!i || !cnt) return 0;
 		int b = x >> --i & 1;
-		int add = ch(b)->insert<ms>(x, i);
-		return cnt += add, add;
+		return c[b] ? c[b]->minxor(x, i) :
+			c[!b]->minxor(x, i) | (1 << i);
 	}
-	int erase(int x, int i = B) {
-		if (!cnt) return 0;
-		push(i);
-		int sub = 1;
-		if (i) {
-			int b = x >> --i & 1;
-			sub = c[b] ? c[b]->erase(x, i) : 0;
-		}
-		return cnt -= sub, sub;
-	}
-	int count(int x, int i = B) {
-		if (!i || !cnt) return cnt;
-		push(i);
+	int mex(int x = 0, int i = B) {
+		if (!cnt || cnt == (1 << i)) return cnt;
 		int b = x >> --i & 1;
-		return c[b] ? c[b]->count(x, i) : 0;
+		if (cc(b) == (1 << i))
+			return (1 << i) | (c[!b] ? c[!b]->mex(x, i) : 0);
+		return c[b] ? c[b]->mex(x, i) : 0;
 	}
-	int kth(int k, int i = B) {
-		assert(0 <= k && k < cnt);
+	int countLess(int x, int k, int i = B) {
+		if (k >= (1 << B)) return cnt;
 		if (!i) return 0;
-		push(i);
-		int n = cc(0), b = k >= n;
-		return c[b]->kth(k - (b ? n : 0), i - 1)
-			| (b << (i - 1));
+		int b = (x ^ k) >> --i & 1;
+		return ((k >> i & 1) ? cc(!b) : 0) +
+			(c[b] ? c[b]->countLess(x, k, i) : 0);
 	}
-	int minxor(int xr = 0, int i = B) {
-		if (!i || !cnt) return 0;
-		push(i);
-		int b = xr >> --i & 1;
-		return cc(b) ? c[b]->minxor(xr, i) :
-			c[!b]->minxor(xr, i) | 1 << i;
-	}
-	int maxxor(int xr = 0, int i = B) {
-		if (!i || !cnt) return 0;
-		push(i);
-		int b = (xr >> --i & 1) ^ 1;
-		return cc(b) ? c[b]->maxxor(xr, i) | 1 << i :
-			c[!b]->maxxor(xr, i);
-	}
-	template<int sgn = 0>
-	int countLG(int xr = 0, int k = 0, int i = B) {
-		if (!i || !cnt) return 0;
-		push(i);
-		int b = (xr ^ k) >> --i & 1;
-		return ((k >> i & 1) ^ sgn ? cc(!b) : 0) +
-			(c[b] ? c[b]->countLG<sgn>(xr, k, i) : 0);
-	}
-	int mex(int xr = 0, int i = B) { // unique values
-		if (!i) return 0;
-		push(i);
-		int b = xr >> --i & 1;
-		if (cc(b) == 1 << i)
-			return (c[!b] ? c[!b]->mex(xr, i) : 0) | 1 << i;
-		return c[b] ? c[b]->mex(xr, i) : 0;
-	}
-	template<class F>
-	void each(F f, int i = B, int x = 0) {
-		if (!cnt) return;
-		push(i);
-		if (!i) f(x, cnt);
-		else rep(b,0,2) if (c[b])
-			c[b]->each(f, i - 1, x | (b << (i - 1)));
-	}
-	template<int ms = 0>
-	void merge(T& o, int i = B) { // o safe to delete
-		if (!o.cnt) return;
-		push(i); o.push(i);
+	void merge(T& o, int i = B) {
+		if (!o.cnt || this == &o) return;
 		if (i) rep(b,0,2) {
 			if (!c[b]) swap(c[b], o.c[b]);
-			else if (o.c[b]) c[b]->merge<ms>(*o.c[b], i - 1);
+			else if (o.c[b]) c[b]->merge(*o.c[b], i-1);
+			delete o.c[b];
+			o.c[b] = nullptr;
 		}
-		cnt = i ? cc(0) + cc(1) : (ms ? cnt + o.cnt : 1);
+		cnt = i ? cc(0) + cc(1) : 1;
 		o.cnt = 0;
 	}
-	~BinaryTrie() { delete c[0]; delete c[1]; }
 };

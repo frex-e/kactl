@@ -1,8 +1,24 @@
 #include "../utilities/template.h"
 
 #include "../../content/numerical/RREF.h"
-#include "../../content/numerical/Determinant.h"
 #include "../../content/numerical/SolveLinear.h"
+
+// Leibniz formula for the small integer matrices below.
+double bruteDet(const vvd& a) {
+	int n = sz(a);
+	vi p(n);
+	iota(all(p), 0);
+	double sum = 0;
+	do {
+		double term = 1;
+		rep(i,0,n) {
+			term *= a[i][p[i]];
+			rep(j,0,i) if (p[j] > p[i]) term = -term;
+		}
+		sum += term;
+	} while (next_permutation(all(p)));
+	return sum;
+}
 
 bool isZero(double x) { return fabs(x) < 1e-8; }
 
@@ -66,7 +82,7 @@ int main() {
 		assert(sl == rank);
 
 		if (n == m) {
-			double d = det(a3);
+			double d = bruteDet(a3);
 			if (rank < n) assert(isZero(detR) && isZero(d));
 			else assert(fabs(detR - d) < 1e-6 * max(1.0, fabs(d)));
 		}
