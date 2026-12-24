@@ -95,38 +95,6 @@
       "code": "# Hashes a file, ignoring all whitespace and comments. Use for\n# verifying that code was correctly typed.\ncpp -dD -P -fpreprocessed | tr -d '[:space:]' | {\n\tif command -v md5sum >/dev/null 2>&1; then md5sum\n\telse md5 -q\n\tfi\n} | cut -c-6"
     },
     {
-      "id": "contest/Input.h",
-      "name": "Input.h",
-      "chapter": "contest",
-      "language": "cpp",
-      "description": "\\texttt{scanf} reference. Arguments are\npointers to the exact types below. The return value\nis the number of assignments, or EOF if input ends\nbefore the first conversion. Check it before use.",
-      "usage": "",
-      "time": "",
-      "memory": "",
-      "status": "examples checked",
-      "author": "me",
-      "source": "me",
-      "dependencies": [],
-      "includedInPdf": true,
-      "code": "// int: %d (decimal), unsigned: %u, long long: %lld,\n// unsigned long long: %llu. %i auto-detects octal/hex.\nint i; unsigned u; ll n;\nif (scanf(\"%d %u %lld\", &i, &u, &n) != 3) return 0;\n\n// Unlike printf: %f needs float*, %lf needs double*.\nfloat f; double x; long double y;\nif (scanf(\"%f %lf %Lf\", &f, &x, &y) != 3) return 0;\n\n// %s reads a token; bound width to buffer size minus 1.\nchar s[100];\nif (scanf(\"%99s\", s) != 1) return 0; // no &s\n// It appends '\\0'; don't pass std::string to scanf.\nchar c;\nif (scanf(\" %c\", &c) != 1) return 0;\n// %c alone reads whitespace too; leading space skips it.\n// Format whitespace consumes any amount of whitespace;\n// avoid trailing spaces or '\\n' (can wait for more input).\n// With sync_with_stdio(false), don't mix cin and scanf."
-    },
-    {
-      "id": "contest/Output.h",
-      "name": "Output.h",
-      "chapter": "contest",
-      "language": "cpp",
-      "description": "Output formatting with streams,\nC++20 \\texttt{std::format}, and \\texttt{printf}.\nField width is a minimum.",
-      "usage": "",
-      "time": "",
-      "memory": "",
-      "status": "examples checked",
-      "author": "me",
-      "source": "me",
-      "dependencies": [],
-      "includedInPdf": true,
-      "code": "#include <format>\n\n// Binary: format needs C++20 library support.\ncout << format(\"{:b}\", 5); // 101\ncout << format(\"{:08b}\", 5); // 00000101\ncout << bitset<8>(5); // 00000101, low 8 bits\n// bitset<N> prints exactly N bits; N is compile-time.\n\n// Streams: precision/fill/alignment persist; setw is once.\ncout << fixed << setprecision(2) << 1.5; // 1.50\ncout << defaultfloat << setprecision(3) << 1.2345;\n// Above: 1.23 (defaultfloat uses significant digits).\ncout << setfill('0') << setw(5) << 42; // 00042\ncout << setfill(' ') << left << setw(5) << \"hi\";\n// Above: \"hi   \"; restore right for right alignment.\ncout << right;\n\n// format: padding/alignment, decimal places, runtime width.\ncout << format(\"{:05}\", 42); // 00042\ncout << format(\"{:<5}\", \"hi\"); // \"hi   \"\ncout << format(\"{:8.2f}\", 1.5); // \"    1.50\"\ncout << format(\"{:.{}f}\", 1.5, 3); // 1.500\ncout << format(\"{:0{}b}\", 5, 8); // 00000101\n\n// printf: int %d, unsigned %u, long long %lld,\n// unsigned long long %llu, C string %s, char %c.\n// float promotes to double: %f; long double: %Lf.\nint i = 42; unsigned u = 7; ll n = 12345678901LL;\nstring s = \"hi\"; double x = 1.5; long double y = 2.5L;\nprintf(\"%d %u %lld\\n\", i, u, n);\nprintf(\"%s %c\\n\", s.c_str(), 'A');\nprintf(\"%.2f %.2Lf\\n\", x, y); // 1.50 2.50\nprintf(\"%05d\\n\", i); // 00042 (sign before zeros)\nprintf(\"%-5s!\\n\", s.c_str()); // \"hi   !\"\nprintf(\"%8.2f\\n\", x); // \"    1.50\"\nprintf(\"%*.*f\\n\", 8, 2, x); // runtime width/precision\n// %e: scientific; %.3g: 3 significant digits; %%: literal %.\n// With sync_with_stdio(false), don't mix cout and printf."
-    },
-    {
       "id": "contest/Random.h",
       "name": "Random.h",
       "chapter": "contest",
@@ -2834,22 +2802,6 @@
       "code": "struct EulerTourTree {\n\tusing V = ll;\n\tusing U = ll;\n\tstatic constexpr V id = 0;\n\tstatic constexpr V def = 0;\n\tstatic constexpr U idU = 0;\n\tV binop(V a, V b) { return a + b; }\n\tV applyUpdate(U u, V v, int len) { return v + u * len; }\n\tU mergeUpdate(U oldU, U nw) { return oldU + nw; }\n\tstruct Node {\n\t\tint l = 0, r = 0, p = 0, c = 1;\n\t\tint own = 0, cnt = 0; // Vertex token / vertex count.\n\t\tunsigned y = 0;\n\t\tV val = id, agg = id;\n\t\tU lazy = idU;\n\t};\n\tvector<Node> t;\n\tvi spare;\n\tmap<pii, pii> edges;\n\tmt19937 rng{712367};\n\tEulerTourTree(int n) : t(n + 1) {\n\t\tt.reserve(3*n + 1); spare.reserve(2*n);\n\t\tt[0].c = 0;\n\t\trep(i,1,n+1) {\n\t\t\tt[i].y = (unsigned)rng();\n\t\t\tt[i].own = t[i].cnt = 1;\n\t\t\tt[i].val = t[i].agg = def;\n\t\t}\n\t}\n\tvoid apply(int x, U u) {\n\t\tif (!x) return;\n\t\tt[x].val = applyUpdate(u, t[x].val, t[x].own);\n\t\tt[x].agg = applyUpdate(u, t[x].agg, t[x].cnt);\n\t\tt[x].lazy = mergeUpdate(t[x].lazy, u);\n\t}\n\tvoid push(int x) {\n\t\tif (t[x].lazy == idU) return;\n\t\tapply(t[x].l, t[x].lazy);\n\t\tapply(t[x].r, t[x].lazy);\n\t\tt[x].lazy = idU;\n\t}\n\tvoid pull(int x) {\n\t\tint l = t[x].l, r = t[x].r;\n\t\tt[x].c = 1 + t[l].c + t[r].c;\n\t\tt[x].cnt = t[x].own + t[l].cnt + t[r].cnt;\n\t\tt[x].agg = binop(binop(t[l].agg, t[x].val),\n\t\t\tt[r].agg);\n\t\tif (l) t[l].p = x;\n\t\tif (r) t[r].p = x;\n\t}\n\tint root(int x) {\n\t\twhile (t[x].p) x = t[x].p;\n\t\treturn x;\n\t}\n\tint rank(int x) {\n\t\tint k = t[t[x].l].c;\n\t\tfor (int p; (p = t[x].p); x = p)\n\t\t\tif (t[p].r == x) k += t[t[p].l].c + 1;\n\t\treturn k;\n\t}\n\tint merge(int a, int b) {\n\t\tif (!a || !b) {\n\t\t\tint x = a + b;\n\t\t\tif (x) t[x].p = 0;\n\t\t\treturn x;\n\t\t}\n\t\tif (t[a].y < t[b].y) {\n\t\t\tpush(b);\n\t\t\tt[b].l = merge(a, t[b].l);\n\t\t\tpull(b); t[b].p = 0; return b;\n\t\t}\n\t\tpush(a);\n\t\tt[a].r = merge(t[a].r, b);\n\t\tpull(a); t[a].p = 0; return a;\n\t}\n\tpii split(int x, int k) { // First k tokens go left.\n\t\tif (!x) return {0, 0};\n\t\tpush(x);\n\t\tint a, b;\n\t\tif (t[t[x].l].c >= k) {\n\t\t\ttie(a, b) = split(t[x].l, k);\n\t\t\tt[x].l = b; b = x;\n\t\t} else {\n\t\t\ttie(a, b) = split(t[x].r, k-t[t[x].l].c-1);\n\t\t\tt[x].r = a; a = x;\n\t\t}\n\t\tpull(x);\n\t\tif (a) t[a].p = 0;\n\t\tif (b) t[b].p = 0;\n\t\treturn {a, b};\n\t}\n\tint rotate(int x) { // Start the cyclic tour at x.\n\t\tauto [a, b] = split(root(x), rank(x));\n\t\treturn merge(b, a);\n\t}\n\tint token() {\n\t\tint x;\n\t\tif (spare.empty()) x = sz(t), t.emplace_back();\n\t\telse x = spare.back(), spare.pop_back();\n\t\tt[x] = Node{}; t[x].y = (unsigned)rng();\n\t\treturn x;\n\t}\n\tbool connected(int u, int v) {\n\t\treturn root(u + 1) == root(v + 1);\n\t}\n\tvoid link(int u, int v) {\n\t\tassert(!connected(u, v));\n\t\tint a = rotate(u + 1), b = rotate(v + 1);\n\t\tint x = token(), y = token();\n\t\tedges[minmax(u, v)] = {x, y};\n\t\tmerge(merge(a, x), merge(b, y));\n\t}\n\tvoid cut(int u, int v) {\n\t\tauto it = edges.find(minmax(u, v));\n\t\tassert(it != edges.end());\n\t\tauto [x, y] = it->second;\n\t\tint r = rotate(x);\n\t\tauto [a, b] = split(r, rank(y));\n\t\tsplit(a, 1); split(b, 1); // Drop x and y.\n\t\tspare.push_back(x); spare.push_back(y);\n\t\tedges.erase(it);\n\t}\n\tvoid expose(int x) { // Push ancestors before point access.\n\t\tif (t[x].p) expose(t[x].p);\n\t\tpush(x);\n\t}\n\tvoid set(int u, V val) {\n\t\tint x = u + 1;\n\t\texpose(x);\n\t\tt[x].val = val;\n\t\tfor (; x; x = t[x].p) pull(x);\n\t}\n\tV get(int u) { expose(u + 1); return t[u + 1].val; }\n\tvoid componentUpdate(int u, U upd) {\n\t\tapply(root(u + 1), upd);\n\t}\n\tV componentQuery(int u) { return t[root(u+1)].agg; }\n\tint componentSize(int u) {\n\t\treturn t[root(u+1)].cnt;\n\t}\n};"
     },
     {
-      "id": "various/FastInput.h",
-      "name": "FastInput.h",
-      "chapter": "various",
-      "language": "cpp",
-      "description": "Read an integer from stdin. Usage requires your program to pipe in\ninput from file. Supports the full signed int range.",
-      "usage": "./a.out < input.txt",
-      "time": "About 5x as fast as cin/scanf.",
-      "memory": "",
-      "status": "tested on SPOJ INTEST, stress-tested",
-      "author": "chilli",
-      "source": "Own work",
-      "dependencies": [],
-      "includedInPdf": true,
-      "code": "inline char gc() { // like getchar()\n\tstatic char buf[1 << 16];\n\tstatic size_t bc, be;\n\tif (bc >= be) {\n\t\tbuf[0] = 0, bc = 0;\n\t\tbe = fread(buf, 1, sizeof(buf), stdin);\n\t}\n\treturn buf[bc++]; // returns 0 on EOF\n}\n\nint readInt() {\n\tll a = 0;\n\tint c;\n\twhile ((c = gc()) < 40);\n\tbool neg = c == '-';\n\tif (neg) c = gc();\n\tdo { a = a * 10 + c - '0'; } while ((c = gc()) >= 48);\n\treturn int(neg ? -a : a);\n}"
-    },
-    {
       "id": "various/FastKnapsack.h",
       "name": "FastKnapsack.h",
       "chapter": "various",
@@ -2912,22 +2864,6 @@
       "dependencies": [],
       "includedInPdf": true,
       "code": "template<class T>\nvi cover(pair<T, T> G, vector<pair<T, T>> I) {\n\tvi S(sz(I)), R;\n\tiota(all(S), 0);\n\tsort(all(S), [&](int a, int b) { return I[a] < I[b]; });\n\tT cur = G.first;\n\tint at = 0;\n\twhile (cur < G.second) { // (A)\n\t\tpair<T, int> mx = make_pair(cur, -1);\n\t\twhile (at < sz(I) && I[S[at]].first <= cur) {\n\t\t\tmx = max(mx, make_pair(I[S[at]].second, S[at]));\n\t\t\tat++;\n\t\t}\n\t\tif (mx.second == -1) return {};\n\t\tcur = mx.first;\n\t\tR.push_back(mx.second);\n\t}\n\treturn R;\n}"
-    },
-    {
-      "id": "various/KnuthDP.h",
-      "name": "KnuthDP.h",
-      "chapter": "various",
-      "language": "cpp",
-      "description": "Interval DP\n$dp(i,j)=\\min_{i\\le k<j}(dp(i,k)+dp(k+1,j))+C(i,j)$.\ndp and C use $[i,j]$, both endpoints included.\nSplit candidates use $[i,j)$: i included, j excluded.\nAny fixed offsets from $k$ work. Let $opt(i,j)$ be an\noptimal $k$. Need\n$opt(i,j-1)\\le opt(i,j)\\le opt(i+1,j)$.\nEnough if $C(b,c)\\le C(a,d)$ and quadrangle\n$C(a,c)+C(b,d)\\le C(a,d)+C(b,c)$ for\n$a\\le b\\le c\\le d$ (``wider gets worse faster'').\nUseful $C$: $C(i,j)+C(i+1,j+1)\\le C(i,j+1)+C(i+1,j)$;\n$C(i,j)=\\sum_{k=i}^j w_k$ ($w\\ge 0$);\n$C(i,j)=g(x_j-x_i)$, $x$ incr, $g$ convex nondec.;\n$C(i,j)=\\min(A_i,B_j)$ if $A$ decreasing, $B$ increasing;\n$C(i,j)=\\max(0,x_j-x_i-\\Delta)$ ($x$ incr, $\\Delta>0$).\nAlso consider LineContainer, Li Chao, monotone queues.",
-      "usage": "",
-      "time": "$O(N^2)$",
-      "memory": "",
-      "status": "stress-tested",
-      "author": "Simon Lindholm",
-      "source": "http://codeforces.com/blog/entry/8219",
-      "dependencies": [],
-      "includedInPdf": true,
-      "code": "template<class F>\nll knuthDP(int N, F C) {\n\tvector<vector<ll>> dp(N, vector<ll>(N));\n\tvector<vi> opt(N, vi(N));\n\trep(i,0,N) opt[i][i] = i; // set dp[i][i] if needed\n\tfor (int i = N - 2; i >= 0; i--) {\n\t\trep(j,i+1,N) {\n\t\t\tll mn = LLONG_MAX;\n\t\t\tll cost = C(i, j);\n\t\t\tint hi = min(j - 1, opt[i + 1][j]);\n\t\t\trep(k, opt[i][j - 1], hi + 1) {\n\t\t\t\tll val = dp[i][k] + dp[k + 1][j] + cost;\n\t\t\t\tif (mn >= val) {\n\t\t\t\t\topt[i][j] = k;\n\t\t\t\t\tmn = val;\n\t\t\t\t}\n\t\t\t}\n\t\t\tdp[i][j] = mn;\n\t\t}\n\t}\n\treturn dp[0][N - 1];\n}"
     },
     {
       "id": "various/LinkCutTree.h",
@@ -3040,22 +2976,6 @@
       "dependencies": [],
       "includedInPdf": true,
       "code": "struct SegmentTreeBeats {\n\tstatic constexpr ll INF = LLONG_MAX / 4;\n\tstruct Node {\n\t\tll sum = 0, lazy = 0;\n\t\tll mx1 = 0, mx2 = -INF, mxc = 0;\n\t\tll mn1 = 0, mn2 = INF, mnc = 0;\n\t};\n\tvector<Node> t;\n\tint n;\n\n\tSegmentTreeBeats(int n) : t(4 * n + 4), n(n) {\n\t\tbuild(1, 0, n - 1, nullptr);\n\t}\n\tSegmentTreeBeats(const vector<ll>& a) :\n\t\tt(4 * sz(a) + 4), n(sz(a)) {\n\t\tbuild(1, 0, n - 1, &a);\n\t}\n\n\tvoid pull(int i) {\n\t\tNode &u = t[i], &l = t[i << 1], &r = t[i << 1 | 1];\n\t\tu.sum = l.sum + r.sum;\n\t\tif (l.mx1 == r.mx1) {\n\t\t\tu.mx1 = l.mx1;\n\t\t\tu.mx2 = max(l.mx2, r.mx2);\n\t\t\tu.mxc = l.mxc + r.mxc;\n\t\t} else if (l.mx1 > r.mx1) {\n\t\t\tu.mx1 = l.mx1;\n\t\t\tu.mx2 = max(l.mx2, r.mx1);\n\t\t\tu.mxc = l.mxc;\n\t\t} else {\n\t\t\tu.mx1 = r.mx1;\n\t\t\tu.mx2 = max(l.mx1, r.mx2);\n\t\t\tu.mxc = r.mxc;\n\t\t}\n\t\tif (l.mn1 == r.mn1) {\n\t\t\tu.mn1 = l.mn1;\n\t\t\tu.mn2 = min(l.mn2, r.mn2);\n\t\t\tu.mnc = l.mnc + r.mnc;\n\t\t} else if (l.mn1 < r.mn1) {\n\t\t\tu.mn1 = l.mn1;\n\t\t\tu.mn2 = min(l.mn2, r.mn1);\n\t\t\tu.mnc = l.mnc;\n\t\t} else {\n\t\t\tu.mn1 = r.mn1;\n\t\t\tu.mn2 = min(l.mn1, r.mn2);\n\t\t\tu.mnc = r.mnc;\n\t\t}\n\t}\n\tvoid applyAdd(int i, int l, int r, ll v) {\n\t\tif (!v) return;\n\t\tNode& u = t[i];\n\t\tu.sum += (r - l + 1) * v;\n\t\tu.mx1 += v;\n\t\tif (u.mx2 != -INF) u.mx2 += v;\n\t\tu.mn1 += v;\n\t\tif (u.mn2 != INF) u.mn2 += v;\n\t\tu.lazy += v;\n\t}\n\tvoid applyChmin(int i, ll v, bool leaf) {\n\t\tNode& u = t[i];\n\t\tif (v >= u.mx1) return;\n\t\tu.sum -= (u.mx1 - v) * u.mxc;\n\t\tu.mx1 = v;\n\t\tif (leaf) u.mn1 = v;\n\t\telse if (v <= u.mn1) u.mn1 = v;\n\t\telse if (v < u.mn2) u.mn2 = v;\n\t}\n\tvoid applyChmax(int i, ll v, bool leaf) {\n\t\tNode& u = t[i];\n\t\tif (v <= u.mn1) return;\n\t\tu.sum += (v - u.mn1) * u.mnc;\n\t\tu.mn1 = v;\n\t\tif (leaf) u.mx1 = v;\n\t\telse if (v >= u.mx1) u.mx1 = v;\n\t\telse if (v > u.mx2) u.mx2 = v;\n\t}\n\tvoid push(int i, int l, int r) {\n\t\tif (l == r) return;\n\t\tint m = (l + r) >> 1;\n\t\tapplyAdd(i << 1, l, m, t[i].lazy);\n\t\tapplyAdd(i << 1 | 1, m + 1, r, t[i].lazy);\n\t\tt[i].lazy = 0;\n\t\tapplyChmin(i << 1, t[i].mx1, l == m);\n\t\tapplyChmin(i << 1 | 1, t[i].mx1, m + 1 == r);\n\t\tapplyChmax(i << 1, t[i].mn1, l == m);\n\t\tapplyChmax(i << 1 | 1, t[i].mn1, m + 1 == r);\n\t}\n\n\tvoid build(int i, int l, int r, const vector<ll>* a) {\n\t\tt[i].lazy = 0;\n\t\tif (l == r) {\n\t\t\tll v = a ? (*a)[l] : 0;\n\t\t\tt[i].sum = t[i].mx1 = t[i].mn1 = v;\n\t\t\tt[i].mxc = t[i].mnc = 1;\n\t\t\tt[i].mx2 = -INF;\n\t\t\tt[i].mn2 = INF;\n\t\t\treturn;\n\t\t}\n\t\tint m = (l + r) >> 1;\n\t\tbuild(i << 1, l, m, a);\n\t\tbuild(i << 1 | 1, m + 1, r, a);\n\t\tpull(i);\n\t}\n\n\tvoid add(int ql, int qr, ll v,\n\t\tint i = 1, int l = 0, int r = -1) {\n\t\tif (r == -1) r = n - 1;\n\t\tif (qr < l || r < ql) return;\n\t\tif (ql <= l && r <= qr) {\n\t\t\tapplyAdd(i, l, r, v); return;\n\t\t}\n\t\tpush(i, l, r);\n\t\tint m = (l + r) >> 1;\n\t\tadd(ql, qr, v, i << 1, l, m);\n\t\tadd(ql, qr, v, i << 1 | 1, m + 1, r);\n\t\tpull(i);\n\t}\n\tvoid chmin(int ql, int qr, ll v,\n\t\tint i = 1, int l = 0, int r = -1) {\n\t\tif (r == -1) r = n - 1;\n\t\tif (qr < l || r < ql || v >= t[i].mx1) return;\n\t\tif (ql <= l && r <= qr && v > t[i].mx2) {\n\t\t\tapplyChmin(i, v, l == r); return;\n\t\t}\n\t\tpush(i, l, r);\n\t\tint m = (l + r) >> 1;\n\t\tchmin(ql, qr, v, i << 1, l, m);\n\t\tchmin(ql, qr, v, i << 1 | 1, m + 1, r);\n\t\tpull(i);\n\t}\n\tvoid chmax(int ql, int qr, ll v,\n\t\tint i = 1, int l = 0, int r = -1) {\n\t\tif (r == -1) r = n - 1;\n\t\tif (qr < l || r < ql || v <= t[i].mn1) return;\n\t\tif (ql <= l && r <= qr && v < t[i].mn2) {\n\t\t\tapplyChmax(i, v, l == r); return;\n\t\t}\n\t\tpush(i, l, r);\n\t\tint m = (l + r) >> 1;\n\t\tchmax(ql, qr, v, i << 1, l, m);\n\t\tchmax(ql, qr, v, i << 1 | 1, m + 1, r);\n\t\tpull(i);\n\t}\n\n\tll qsum(int ql, int qr, int i = 1, int l = 0, int r = -1) {\n\t\tif (r == -1) r = n - 1;\n\t\tif (qr < l || r < ql) return 0;\n\t\tif (ql <= l && r <= qr) return t[i].sum;\n\t\tpush(i, l, r);\n\t\tint m = (l + r) >> 1;\n\t\treturn qsum(ql, qr, i << 1, l, m)\n\t\t\t+ qsum(ql, qr, i << 1 | 1, m + 1, r);\n\t}\n\tll qmax(int ql, int qr, int i = 1, int l = 0, int r = -1) {\n\t\tif (r == -1) r = n - 1;\n\t\tif (qr < l || r < ql) return -INF;\n\t\tif (ql <= l && r <= qr) return t[i].mx1;\n\t\tpush(i, l, r);\n\t\tint m = (l + r) >> 1;\n\t\treturn max(qmax(ql, qr, i << 1, l, m),\n\t\t\tqmax(ql, qr, i << 1 | 1, m + 1, r));\n\t}\n\tll qmin(int ql, int qr, int i = 1, int l = 0, int r = -1) {\n\t\tif (r == -1) r = n - 1;\n\t\tif (qr < l || r < ql) return INF;\n\t\tif (ql <= l && r <= qr) return t[i].mn1;\n\t\tpush(i, l, r);\n\t\tint m = (l + r) >> 1;\n\t\treturn min(qmin(ql, qr, i << 1, l, m),\n\t\t\tqmin(ql, qr, i << 1 | 1, m + 1, r));\n\t}\n};"
-    },
-    {
-      "id": "various/SIMD.h",
-      "name": "SIMD.h",
-      "chapter": "various",
-      "language": "cpp",
-      "description": "Cheat sheet of SSE/AVX intrinsics, for doing arithmetic on several numbers at once.\nCan provide a constant factor improvement of about 4, orthogonal to loop unrolling.\nOperations follow the pattern \\texttt{\"\\_mm(256)?\\_name\\_(si(128|256)|epi(8|16|32|64)|pd|ps)\"}. Not all are described here;\ngrep for \\texttt{\\_mm\\_} in \\texttt{/usr/lib/gcc/{*}/4.9/include/} for more.\nIf AVX is unsupported, try 128-bit operations, \\texttt{emmintrin.h} and \\#define \\texttt{\\_\\_SSE\\_\\_} and \\texttt{\\_\\_MMX\\_\\_} before including it.\nFor aligned memory use \\texttt{\\_mm\\_malloc(size, 32)} or \\texttt{int buf[N] alignas(32)}, but prefer loadu/storeu.",
-      "usage": "",
-      "time": "",
-      "memory": "",
-      "status": "",
-      "author": "Simon Lindholm",
-      "source": "https://software.intel.com/sites/landingpage/IntrinsicsGuide/",
-      "dependencies": [],
-      "includedInPdf": false,
-      "code": "#pragma GCC target (\"avx2\") // or sse4.1\n#include \"immintrin.h\"\n\ntypedef __m256i mi;\n#define L(x) _mm256_loadu_si256((mi*)&(x))\n\n// High-level/specific methods:\n// load(u)?_si256, store(u)?_si256, setzero_si256, _mm_malloc\n// blendv_(epi8|ps|pd) (z?y:x), movemask_epi8 (hibits of bytes)\n// i32gather_epi32(addr, x, 4): map addr[] over 32-b parts of x\n// sad_epu8: sum of absolute differences of u8, outputs 4xi64\n// maddubs_epi16: dot product of unsigned i7's, outputs 16xi15\n// madd_epi16: dot product of signed i16's, outputs 8xi32\n// extractf128_si256(, i) (256->128), cvtsi128_si32 (128->lo32)\n// permute2f128_si256(x,x,1) swaps 128-bit lanes\n// shuffle_epi32(x, 3*64+2*16+1*4+0) == x for each lane\n// shuffle_epi8(x, y) takes a vector instead of an imm\n\n// Methods that work with most data types (append e.g. _epi32):\n// set1, blend (i8?x:y), add, adds (sat.), mullo, sub, and/or,\n// andnot, abs, min, max, sign(1,x), cmp(gt|eq), unpack(lo|hi)\n\nint sumi32(mi m) { union {int v[8]; mi m;} u; u.m = m;\n\tint ret = 0; rep(i,0,8) ret += u.v[i]; return ret; }\nmi zero() { return _mm256_setzero_si256(); }\nmi one() { return _mm256_set1_epi32(-1); }\nbool all_zero(mi m) { return _mm256_testz_si256(m, m); }\nbool all_one(mi m) { return _mm256_testc_si256(m, one()); }\n\nll example_filteredDotProduct(int n, short* a, short* b) {\n\tint i = 0; ll r = 0;\n\tmi acc = _mm256_setzero_si256();\n\twhile (i + 16 <= n) {\n\t\tmi va = L(a[i]), vb = L(b[i]); i += 16;\n\t\tva = _mm256_and_si256(_mm256_cmpgt_epi16(vb, va), va);\n\t\tmi vp = _mm256_madd_epi16(va, vb);\n\t\tmi sign = _mm256_srai_epi32(vp, 31);\n\t\tacc = _mm256_add_epi64(_mm256_unpacklo_epi32(vp, sign),\n\t\t\t_mm256_add_epi64(acc, _mm256_unpackhi_epi32(vp, sign)));\n\t}\n\tunion {ll v[4]; mi m;} u; u.m = acc; rep(i,0,4) r += u.v[i];\n\tfor (;i<n;++i) if (a[i] < b[i]) r += a[i]*b[i]; // <- equiv\n\treturn r;\n}"
     },
     {
       "id": "various/SmallPtr.h",
@@ -3198,33 +3118,6 @@
     {
       "type": "snippet",
       "id": "contest/Random.h",
-      "chapter": "contest",
-      "includedInPdf": true
-    },
-    {
-      "type": "heading",
-      "id": "contest/h/i-o",
-      "chapter": "contest",
-      "level": 2,
-      "title": "I/O",
-      "searchText": "I/O"
-    },
-    {
-      "type": "snippet",
-      "id": "contest/Input.h",
-      "chapter": "contest",
-      "includedInPdf": true
-    },
-    {
-      "type": "prose",
-      "id": "contest/p/1",
-      "chapter": "contest",
-      "latex": "\\myneedspace{8\\baselineskip}",
-      "searchText": "8"
-    },
-    {
-      "type": "snippet",
-      "id": "contest/Output.h",
       "chapter": "contest",
       "includedInPdf": true
     },
@@ -5204,12 +5097,6 @@
     },
     {
       "type": "snippet",
-      "id": "various/KnuthDP.h",
-      "chapter": "various",
-      "includedInPdf": true
-    },
-    {
-      "type": "snippet",
       "id": "various/DivideAndConquerDP.h",
       "chapter": "various",
       "includedInPdf": true
@@ -5287,12 +5174,6 @@
     },
     {
       "type": "snippet",
-      "id": "various/FastInput.h",
-      "chapter": "various",
-      "includedInPdf": true
-    },
-    {
-      "type": "snippet",
       "id": "various/BumpAllocator.h",
       "chapter": "various",
       "includedInPdf": true
@@ -5312,12 +5193,6 @@
     {
       "type": "snippet",
       "id": "various/Unrolling.h",
-      "chapter": "various",
-      "includedInPdf": false
-    },
-    {
-      "type": "snippet",
-      "id": "various/SIMD.h",
       "chapter": "various",
       "includedInPdf": false
     },

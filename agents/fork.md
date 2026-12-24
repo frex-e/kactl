@@ -23,7 +23,7 @@ This fork does **not** keep upstream’s 25-page ICPC notebook cap.
 
 Compile/test scripts prefer `g++-15` via [doc/scripts/cxx.sh](../doc/scripts/cxx.sh) and use `-std=c++20`. The contest `.bashrc` `c` alias stays `g++` for Linux contest VMs — do not “fix” that to `g++-15`.
 
-`Pragmas.h` and `SIMD.h` are skipped in header compile tests on non-x86 (avx2 is invalid on ARM).
+`Pragmas.h` is skipped in header compile tests on non-x86 (avx2 is invalid on ARM).
 
 ## Snippet API that diverges
 
@@ -47,13 +47,10 @@ When porting an upstream patch, rebase it onto these APIs rather than overwritin
 
 | File | What |
 |---|---|
-| `content/contest/interactor.sh` | interactive judge/solution runner with timeouts and exit-code reporting; unchanged from [cactl](https://github.com/caterpillow/cactl/blob/cfb8a8b366367d320c5e2125db7bebf0c90d2544/content/contest/interactor.sh) |
 | `content/data-structures/CartesianTree.h` | linear min Cartesian tree; parent/left/right indices, leftmost tie-breaking |
 | `content/data-structures/Rope.h` | GNU rope API reference: editable sequences, shared snapshots, substring and concatenation |
 | `content/data-structures/WaveletTree.h` | static range kth, countLess, and value-range count; compressed signed int values, half-open bounds, 64-bit thresholds |
 | `content/contest/Random.h` | RNG + random ints / shuffle / odd hash bases |
-| `content/contest/Input.h` | `scanf` type specifiers, bounded strings, whitespace, and assignment counts |
-| `content/contest/Output.h` | binary output, precision, padding/alignment with streams and `std::format`, plus `printf` type specifiers and runtime width/precision |
 | `content/data-structures/UnorderedMap-codeforces.h` | web-only standard `unordered_map` with a per-run randomized SplitMix64 hash for Codeforces |
 | `content/various/BinaryTrie.h` | set update, minxor, mex, countLess, destructive union |
 | `content/data-structures/LiChao.h` | min Li Chao (kept alongside `LineContainer.h`) |
@@ -115,12 +112,11 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 | `content/data-structures/HashMap.h` | shared `chash` for PBDS and standard `unordered_map`, with optional per-run randomization |
 | `content/data-structures/Treap.h` | generic aggregate and lazy update; defaults to range add/sum |
 | `content/graph/HLD.h` | uses `LazyUpdateTree`; converts half-open HLD ranges to inclusive `[l, r-1]` |
-| `content/various/KnuthDP.h` | quadrangle notes (verified patterns) + `knuthDP` implementation |
 | `content/various/DivideAndConquerDP.h` | callable `partitionDP(N, K, C)` for exactly K nonempty segments with half-open costs; rolling layers and initialization included |
 | `content/graph/chapter.tex` | Johnson’s notes; Yen; Dinic; centroid; demands / lower bounds; blossom; dominator tree; Steiner tree; Kőnig / path cover / Dilworth |
 | `content/combinatorial/chapter.tex` | 12-fold way table (balls/bins / functions $[n]\to[k]$) |
 | `content/number-theory/chapter.tex` | Möbius; linear sieve; moduli; highly composite; floor blocks; primitive roots |
-| `content/contest/chapter.tex` | Random + Input.h + Output.h |
+| `content/contest/chapter.tex` | Random |
 | `content/various/chapter.tex` | tree snippets and min-plus convolution directly in Various; builtins, pragmas, memory |
 | `content/data-structures/chapter.tex` | trees / Li Chao / trie / persistent / dyncon / static RQ / monotonic map |
 | `content/numerical/chapter.tex` | RREF, XOR basis, QuadRoots, MatrixInverse-mod; Fourier → Convolutions |
@@ -133,25 +129,21 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 | `content/geometry/sphericalDistance.h` | chord/sum `atan2` formula preserves accuracy near coincident and antipodal points |
 | `content/numerical/PolyRoots.h` | distinct repeated roots, compensated Horner evaluation, constant/trailing-zero handling, and bisection to floating-point precision |
 | `content/numerical/GoldenSectionSearch.h` | stops when rounding prevents further subdivision; documents the precision limit |
-| `content/various/FastInput.h` | widened parsing accumulator and sign handling cover the full signed int range |
 | `content/combinatorial/multinomial.h` | documents that intermediate products must fit in ll, even when the final result fits |
 | `content/geometry/PolygonUnion.h` | common origin avoids translation-induced cancellation in union areas |
 | `content/strings/MinRotation.h` | unsigned byte comparisons, matching standard string lexicographic order |
 | `content/strings/Hashing.h`, `Hashing-codeforces.h` | hash unsigned bytes consistently in whole-string, interval, and rolling-window APIs, including nul and bytes above 127 |
-| `content/various/SIMD.h` | sign-extends signed pair sums in the filtered dot-product example |
 | `content/math/chapter.tex`, `content/combinatorial/chapter.tex` | corrected normal means/independence, column-stochastic Markov formulas and convergence, power sums, and Stirling table |
 | geometry figure captions | same glued 15mm minipages as upstream (with their `\vspace`); text width is `\linewidth-15mm` instead of `75mm` so they fit the printable-margin columns |
 
 ## Tests
 
-- `stress-tests/various/FastInput.cpp`: tests the actual header, signed int extremes, buffer boundaries, and randomized integers
 - `stress-tests/combinatorial/multinomial.cpp`: Pascal-triangle and factorial oracles within the documented intermediate-product bound
 - `stress-tests/numerical/GoldenSectionSearch.cpp`: minima at endpoints/interior, translated intervals, and rounding-induced stagnation
 - `stress-tests/numerical/PolyRoots.cpp`: repeated roots of both signs, irrational/dyadic roots, small positive minima, coefficient scaling, wide bounds, and randomized factored polynomials
 - `stress-tests/geometry/PolygonUnion.cpp`: translated rectangles and multi-polygon unions; random polygons are checked for simplicity before comparison
 - `stress-tests/strings/MinRotation.cpp`: all two-byte strings and randomized byte sequences, against unsigned string comparison
 - `stress-tests/strings/Hashing.cpp`, `Hashing-codeforces.cpp`: all two-byte strings, single-byte encoding, and randomized byte sequences; compare whole-string, interval, and rolling-window hashes
-- `stress-tests/various/SIMD.cpp`: signed extremes, vector/scalar boundaries, and random filtered dot products; skips non-x86/AVX2 hosts
 - `stress-tests/graph/Reroot.cpp`: distance sums against BFS from every vertex; paths, stars, random trees, shuffled adjacency lists, and repeated runs with different traversal roots
 - `stress-tests/numerical/Lagrange.cpp`: exhaustive small-field polynomials, randomized Horner comparisons, signed and large indices, and sums of powers
 - `stress-tests/various/EulerTourTree.cpp`: naive forest comparisons, treap/tour invariants, edge recycling, large paths and stars
@@ -161,7 +153,7 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 - `stress-tests/graph/Dinic2.cpp`: brute min-cut and Dinic comparisons, residual pairs and conservation, self-loops, reverse/parallel edges, flow limits, capacity edits, and 64-bit capacities
 - `stress-tests/various/LinkCutTree.cpp` covers link/cut connectivity plus path sum/add, point set, and rooted LCA
 - `stress-tests/various/LinkCutTreeHooks.cpp` checks noncommutative weighted path aggregates and position-dependent affine tags against a naive forest, including reversed updates, assignment/composition, rerooting, link/cut, point set, and LCA
-- New stress tests: LiChao, MonotonicCHT, BinaryTrie, KnuthDP, XORBasis, RREF, QuadRoots, LinearSieve, Mobius, HalfplaneIntersection, Centroid, PersistentSegmentTree, FloorBlocks, OfflineDynamicConnectivity, StaticRangeQuery, MonotonicMap, Blossom, DominatorTree, SteinerTree, PrimitiveRoot, Yen
+- New stress tests: LiChao, MonotonicCHT, BinaryTrie, XORBasis, RREF, QuadRoots, LinearSieve, Mobius, HalfplaneIntersection, Centroid, PersistentSegmentTree, FloorBlocks, OfflineDynamicConnectivity, StaticRangeQuery, MonotonicMap, Blossom, DominatorTree, SteinerTree, PrimitiveRoot, Yen
 - `stress-tests/strings/SuffixArray.cpp` also checks rank, `getLCP`, and `cmpSubstr`, including nonzero bytes through 255 and bounded substring comparisons
 
 - Geometry stress tests use complex coordinates; `ComplexGeometry`, `Angle`, and `kdTree` cover primitives, integer precision, floating hulls, cross-header use, rotations, transformations, and nearest-neighbor queries.

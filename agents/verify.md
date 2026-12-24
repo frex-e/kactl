@@ -33,7 +33,7 @@ This fork does **not** keep the 25-page ICPC notebook cap. Do not drop or commen
 
 For each `content/**/*.h` not in the skip list, it writes a tiny `build/temp.cpp` that includes [content/contest/template.cpp](../content/contest/template.cpp) then the header, and compiles with `-std=c++20 -Wall -Wextra -Wfatal-errors -Wconversion`.
 
-Skip list: [doc/scripts/skip_headers](../doc/scripts/skip_headers) (filename only, one per line). On non-x86, `Pragmas.h` and `SIMD.h` are appended to the skip list because they need avx2.
+Skip list: [doc/scripts/skip_headers](../doc/scripts/skip_headers) (filename only, one per line). On non-x86, `Pragmas.h` is appended to the skip list because it needs AVX2.
 
 Compiler: [doc/scripts/cxx.sh](../doc/scripts/cxx.sh). Prefers `g++-15`, then `g++-14`, `g++-13`, then `g++`. Rejects a `g++` that is actually clang (Apple). Override with `CXX=...`.
 
@@ -82,9 +82,8 @@ This was unrelated to x87 precision; `ModSum.h` uses integer arithmetic.
 Validate the full-range number theory tests on x86-64 Linux/GCC, as in CI.
 If running `Factor.cpp` locally, use a time limit rather than waiting indefinitely.
 Do not lower test bounds or weaken assertions to make the native arm64 suite green.
-The header compile check also skips `Pragmas.h` and `SIMD.h` on non-x86 targets
-because their AVX2 target pragmas are architecture-specific; those are intentional
-skips, not stress-test failures.
+The header compile check also skips `Pragmas.h` on non-x86 targets
+because its AVX2 target pragmas are architecture-specific.
 
 ## CI
 

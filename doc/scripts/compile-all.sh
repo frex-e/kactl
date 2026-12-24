@@ -18,7 +18,7 @@ trap cleanup EXIT
 cat "$SCRIPT_DIR/skip_headers" > "$SKIP_FILE"
 # avx2 target pragmas only compile on x86
 if ! echo | $CXX -dM -E -x c++ - 2>/dev/null | grep -Eq '__x86_64__|__i386__'; then
-	printf 'Pragmas.h\nSIMD.h\n' >> "$SKIP_FILE"
+	printf 'Pragmas.h\n' >> "$SKIP_FILE"
 fi
 
 tests="$(find $DIR/content -name '*.h' | grep -vFf $SKIP_FILE)"

@@ -37,15 +37,6 @@ class TestStripAnnotations(unittest.TestCase):
         self.assertNotIn("include-line", processed.code)
         self.assertNotIn("(double *)&rt", processed.code)
 
-    def test_output_format_is_included_as_code(self):
-        path = CONTENT / "contest" / "Output.h"
-        processed = process_path(path)
-        self.assertIn('cout << format("{:08b}", 5);', processed.code)
-        self.assertIn('cout << format("{:b}", 5);', processed.code)
-        self.assertIn("setprecision(2)", processed.code)
-        self.assertNotIn("include-line", processed.code)
-        self.assertIn("cout << bitset<8>(5);", processed.code)
-
     def test_keep_include_stays_in_listing(self):
         path = CONTENT / "data-structures" / "OrderStatisticTree.h"
         processed = process_path(path)

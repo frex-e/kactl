@@ -84,9 +84,9 @@ class TestSharedDocument(unittest.TestCase):
             document_payload(build_document())
             listing_tex(self.records["contest/template.cpp"].source)
             checksum.assert_not_called()
-            tex = listing_tex(self.records["contest/Input.h"].source)
+            tex = listing_tex(self.records["contest/Random.h"].source)
             self.assertIn("abcdef, ", tex)
-            checksum.assert_called_once_with(self.web["contest/Input.h"]["code"])
+            checksum.assert_called_once_with(self.web["contest/Random.h"]["code"])
 
 
 class TestValidation(unittest.TestCase):
