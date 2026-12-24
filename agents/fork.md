@@ -27,7 +27,7 @@ Compile/test scripts prefer `g++-15` via [doc/scripts/cxx.sh](../doc/scripts/cxx
 
 ## Snippet API that diverges
 
-**Lazy segment tree.** [content/data-structures/LazySegmentTree.h](../content/data-structures/LazySegmentTree.h) is `LazyUpdateTree`, not upstream’s pointer `Node` with range `set`/`add`. Bounds are **inclusive on both sides**. Range `update`, point `set`, range `query`. Default op is range add + range max; customize `V`/`U`/`binop`/`applyUpdate`/`mergeUpdate`.
+**Lazy segment tree.** [content/data-structures/LazySegmentTree.h](../content/data-structures/LazySegmentTree.h) is `LazyUpdateTree`, not upstream’s pointer `Node` with range `set`/`add`. Bounds are **inclusive on both sides**. Range `update`, point `set`, range `query`. Default op is range add + range max; customize `V`/`U`/`op`/`apply`/`merge`.
 
 **HLD.** [content/graph/HLD.h](../content/graph/HLD.h) uses `LazyUpdateTree`. Internal `process` still talks in half-open `[l, r)` then converts with `r - 1` for `tree.update` / `tree.query`. Do not “simplify” those calls back to half-open, and do not call a removed `tree->set` API. Subtree query is already inclusive: `pos[v] + VALS_EDGES` .. `pos[v] + siz[v] - 1`.
 
@@ -48,6 +48,7 @@ When porting an upstream patch, rebase it onto these APIs rather than overwritin
 | File | What |
 |---|---|
 | `content/data-structures/CartesianTree.h` | linear min Cartesian tree; parent/left/right indices, leftmost tie-breaking |
+| `content/data-structures/SparseLazySegmentTree.h` | web-only sparse variant of LazyUpdateTree with inclusive ranges and allocation-free queries |
 | `content/data-structures/Rope.h` | GNU rope API reference: editable sequences, shared snapshots, substring and concatenation |
 | `content/data-structures/WaveletTree.h` | static range kth, countLess, and value-range count; compressed signed int values, half-open bounds, 64-bit thresholds |
 | `content/contest/Random.h` | RNG + random ints / shuffle / odd hash bases |
@@ -89,7 +90,7 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 |---|---|
 | `content/contest/template.cpp` | `pb` / `fr` / `sc`; dropped `cin.exceptions` |
 | `content/contest/.vimrc` | personal settings; kept KACTL `:Hash` |
-| `content/data-structures/LazySegmentTree.h` | KACTL pointer `Node` (range set+add) → `LazyUpdateTree` (inclusive, generic `binop` / lazy, point set) |
+| `content/data-structures/LazySegmentTree.h` | KACTL pointer `Node` (range set+add) → `LazyUpdateTree` (inclusive, generic `op` / lazy, point set) |
 | `content/strings/SuffixArray.h` | unsigned byte order; same SA/LCP algorithm, plus rank, RMQ, `getLCP`, `cmpSubstr` |
 | `content/geometry/ClosestPair.h` | Alex Li / algorithm-anthology divide-and-conquer closest pair (GPL-2.0), adapted to complex doubles; squared-difference strip checks |
 | `content/geometry/Point.h` | double complex point preamble (`pp`), free predicates, explicit lexicographic comparator |

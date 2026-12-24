@@ -65,7 +65,7 @@ template <bool VALS_EDGES> struct HLD {
 	int queryPath(int u, int v) { // Modify depending on problem
 		int res = tree.id;
 		process(u, v, [&](int l, int r) {
-			res = tree.binop(res, tree.query(l, r - 1));
+			res = tree.op(res, tree.query(l, r - 1));
 		});
 		return res;
 	}

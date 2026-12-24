@@ -10,7 +10,7 @@
  *  $[x1,x2)\times[y1,y2)$: lower bounds included,
  *  upper bounds excluded. Node bounds are half-open too.
  *  Unassigned points have value \texttt{unit}.
- *  Change \texttt{V}, \texttt{unit}, \texttt{f} for any
+ *  Change \texttt{V}, \texttt{unit}, \texttt{op} for any
  *  commutative monoid. Queries allocate no nodes.
  * Time: $O(\log n \log m)$ per operation.
  * Memory: $O(k \log n \log m)$ for $k$ distinct updated
@@ -21,8 +21,8 @@
 
 struct Tree2D {
 	using V = ll;
-	static constexpr V unit = LLONG_MIN;
-	static V f(V a, V b) { return max(a, b); }
+	inline static const V unit = LLONG_MIN;
+	static V op(V a, V b) { return max(a, b); }
 	struct Y {
 		using T = Y;
 		T *lt = 0, *rt = 0;
@@ -35,13 +35,13 @@ struct Tree2D {
 			if (!ch) ch = new T;
 			if (y < mid) ch->set(l, mid, y, v);
 			else ch->set(mid, r, y, v);
-			val = f(get(lt), get(rt));
+			val = op(get(lt), get(rt));
 		}
 		V query(int l, int r, int a, int b) const {
 			if (b <= l || r <= a) return unit;
 			if (a <= l && r <= b) return val;
 			int mid = l + (r - l) / 2;
-			return f(lt ? lt->query(l, mid, a, b) : unit,
+			return op(lt ? lt->query(l, mid, a, b) : unit,
 				rt ? rt->query(mid, r, a, b) : unit);
 		}
 		~Y() { delete lt; delete rt; }
@@ -57,7 +57,7 @@ struct Tree2D {
 				if (!ch) ch = new T;
 				if (x < mid) ch->set(l, mid, m, x, y, v);
 				else ch->set(mid, r, m, x, y, v);
-				v = f(lt ? lt->tree.query(0, m, y, y+1) : unit,
+				v = op(lt ? lt->tree.query(0, m, y, y+1) : unit,
 					rt ? rt->tree.query(0, m, y, y+1) : unit);
 			}
 			tree.set(0, m, y, v);
@@ -68,7 +68,7 @@ struct Tree2D {
 			if (a <= l && r <= b)
 				return tree.query(0, m, c, d);
 			int mid = l + (r - l) / 2;
-			return f(lt ? lt->query(l,mid,m,a,b,c,d) : unit,
+			return op(lt ? lt->query(l,mid,m,a,b,c,d) : unit,
 				rt ? rt->query(mid,r,m,a,b,c,d) : unit);
 		}
 		~Node() { delete lt; delete rt; }
