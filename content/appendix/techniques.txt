@@ -29,7 +29,7 @@ Graph theory
 	Euler cycles
 	Flow networks
 	* Augmenting paths
-	* Edmonds-Karp
+	* Dinic
 	Bipartite matching
 	Min. path cover
 	Dilworth's theorem / chain covering

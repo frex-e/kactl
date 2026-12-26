@@ -71,7 +71,7 @@ User clarification from the 2026-10-09 snippet review:
 - Assume intermediate arithmetic fits the chosen types. Overflow alone is not a review finding, even if every input and the final answer fit. Callers choose suitable types and bounds.
 - Geometry callers should keep points near the origin relative to the size of the geometry, translating to a common local origin when needed. Large-translation floating-point cancellation is an accepted limitation; warn about it rather than automatically hardening every snippet.
 
-Accordingly, the review's overflow findings in `WeightedMatching.h`, `ModSum.h`, `TernarySearch.h`, and `ConstantIntervals.h` are outside the desired scope. Translation-related failures in `DelaunayTriangulation.h` and `PolyhedronVolume.h` are covered by the geometry warning, not queued for algorithm changes.
+Accordingly, the review's overflow findings in `WeightedMatching.h` and `ModSum.h` are outside the desired scope. Translation-related failures in `DelaunayTriangulation.h` and `PolyhedronVolume.h` are covered by the geometry warning, not queued for algorithm changes.
 
 ### Dismissed findings and accepted limits
 

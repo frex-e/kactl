@@ -13,13 +13,10 @@
  * Status: stress-tested
  */
 #pragma once
-
 #include "Point.h"
-
 typedef struct Quad* Q;
 typedef long double lll;
 pp arb(DBL_MAX, DBL_MAX); // not equal to any other point
-
 struct Quad {
 	Q rot, o; pp p = arb; bool mark;
 	pp& F() { return r()->p; }
@@ -27,8 +24,7 @@ struct Quad {
 	Q prev() { return rot->o->rot; }
 	Q next() { return r()->prev(); }
 } *H;
-
-bool circ(pp p, pp a, pp b, pp c) { // is p in the circumcircle?
+bool circ(pp p, pp a, pp b, pp c) { // p in circumcircle?
 	lll p2 = norm(p), A = norm(a)-p2,
 	    B = norm(b)-p2, C = norm(c)-p2;
 	return orient(p,a,b)*C + orient(p,b,c)*A
@@ -38,20 +34,16 @@ Q makeEdge(pp orig, pp dest) {
 	Q r = H ? H : new Quad{new Quad{new Quad{new Quad{0}}}};
 	H = r->o; r->r()->r() = r;
 	rep(i,0,4) r = r->rot, r->p = arb, r->o = i & 1 ? r : r->r();
-	r->p = orig; r->F() = dest;
-	return r;
+	r->p = orig; r->F() = dest; return r;
 }
 void splice(Q a, Q b) {
 	swap(a->o->rot->o, b->o->rot->o); swap(a->o, b->o);
 }
 Q connect(Q a, Q b) {
 	Q q = makeEdge(a->F(), b->p);
-	splice(q, a->next());
-	splice(q->r(), b);
-	return q;
+	splice(q, a->next()); splice(q->r(), b); return q;
 }
-
-pair<Q,Q> rec(const vector<pp>& s) {
+pair<Q,Q> rec(span<const pp> s) {
 	if (sz(s) <= 3) {
 		Q a = makeEdge(s[0], s[1]), b = makeEdge(s[1], s.back());
 		if (sz(s) == 2) return { a, a->r() };
@@ -60,19 +52,16 @@ pair<Q,Q> rec(const vector<pp>& s) {
 		Q c = side ? connect(b, a) : 0;
 		return {side < 0 ? c->r() : a, side < 0 ? c : b->r() };
 	}
-
 #define H(e) e->F(), e->p
 #define valid(e) (orient(e->F(), H(base)) > 0)
-	Q A, B, ra, rb;
-	int half = sz(s) / 2;
-	tie(ra, A) = rec({all(s) - half});
-	tie(B, rb) = rec({sz(s) - half + all(s)});
+	int m = (sz(s)+1)/2;
+	auto [ra,A] = rec(s.first(m));
+	auto [B,rb] = rec(s.subspan(m));
 	while ((orient(B->p, H(A)) < 0 && (A = A->next())) ||
 	       (orient(A->p, H(B)) > 0 && (B = B->r()->o)));
 	Q base = connect(B->r(), A);
 	if (A->p == ra->p) ra = base->r();
 	if (B->p == rb->p) rb = base;
-
 #define DEL(e, init, dir) Q e = init->dir; if (valid(e)) \
 		while (circ(e->dir->F(), H(base), e->F())) { \
 			Q t = e->dir; \
@@ -83,21 +72,17 @@ pair<Q,Q> rec(const vector<pp>& s) {
 	for (;;) {
 		DEL(LC, base->r(), o);  DEL(RC, base, prev());
 		if (!valid(LC) && !valid(RC)) break;
-		if (!valid(LC) || (valid(RC) && circ(H(RC), H(LC))))
-			base = connect(RC, base->r());
-		else
-			base = connect(base->r(), LC->r());
+		base = !valid(LC) || (valid(RC) && circ(H(RC), H(LC)))
+			? connect(RC, base->r()) : connect(base->r(), LC->r());
 	}
 	return { ra, rb };
 }
-
 vector<pp> triangulate(vector<pp> pts) {
 	sort(all(pts), PointLess{});
 	assert(unique(all(pts)) == pts.end());
 	if (sz(pts) < 2) return {};
 	Q e = rec(pts).first;
-	vector<Q> q = {e};
-	int qi = 0;
+	vector<Q> q = {e}; int qi = 0;
 	while (orient(e->o->F(), e->F(), e->p) < 0) e = e->o;
 #define ADD { Q c = e; do { c->mark = 1; pts.push_back(c->p); \
 	q.push_back(c->r()); c = c->next(); } while (c != e); }

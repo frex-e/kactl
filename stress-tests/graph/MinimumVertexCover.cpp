@@ -1,7 +1,7 @@
 #include "../utilities/template.h"
 
 #include "../../content/graph/MinimumVertexCover.h"
-#include "../../content/graph/Dinic.h"
+#include "../../content/graph/Dinic2.h"
 
 int main() {
 	const int MAXN = 20;
@@ -44,7 +44,7 @@ int main() {
 			shuffle(all(gr[i]), rng);
 		}
 		int source = N + M, sink = source + 1;
-		Dinic flow(sink + 1);
+		Dinic2 flow(sink + 1);
 		rep(i,0,N) {
 			flow.addEdge(source, i, 1);
 			for (int j : gr[i]) flow.addEdge(i, N + j, 1);

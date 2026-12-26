@@ -9,7 +9,7 @@
  *  Change \texttt{V}, \texttt{U}, \texttt{id},
  *  \texttt{def}, \texttt{idU}, \texttt{op},
  *  \texttt{apply}, \texttt{merge}. Default is
- *  range add and range max. Used by HLD.
+ *  range add and range max.
  * Time: $O(\log N)$
  * Status: stress-tested
  */

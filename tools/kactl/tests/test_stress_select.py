@@ -41,7 +41,7 @@ class TestSelectHelpers(unittest.TestCase):
         geo = [t for t in sel.tests if t.startswith("stress-tests/geometry/")]
         self.assertGreaterEqual(len(geo), 10)
         self.assertNotIn("stress-tests/graph/2sat.cpp", sel.tests)
-        self.assertNotIn("stress-tests/various/LIS.cpp", sel.tests)
+        self.assertNotIn("stress-tests/various/FastKnapsack.cpp", sel.tests)
 
     def test_pasted_algorithm_uses_path_convention(self):
         # SolveLinear.cpp copies the snippet and does not #include it.

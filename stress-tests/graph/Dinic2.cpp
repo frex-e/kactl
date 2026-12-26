@@ -1,5 +1,4 @@
 #include "../utilities/template.h"
-#include "../../content/graph/Dinic.h"
 #include "../../content/graph/Dinic2.h"
 
 // Capacity edits follow cactl's Dinic2 test, with self-loops,
@@ -60,6 +59,17 @@ void check(Dinic2& d, const vector<Rec>& es,
 }
 
 int main() {
+	{ // Scaling skips the short unit path until the last phase.
+		Dinic2 d(3);
+		ll c = 1LL << 62;
+		d.addEdge(0, 2, 1);
+		d.addEdge(0, 1, c);
+		d.addEdge(1, 2, c);
+		assert(d.calc(0, 2, c, 62) == c);
+		assert(d.adj[0][0].c == 1);
+		assert(d.calc(0, 2, LLONG_MAX, 62) == 1);
+		assert(d.leftOfMinCut(0) && !d.leftOfMinCut(2));
+	}
 	{ // Exact limit needs one more call to certify the cut.
 		Dinic2 d(3);
 		d.addEdge(0, 0, 7, 2);
@@ -105,15 +115,16 @@ int main() {
 		int m = int(rng() % 30);
 		rep(e,0,m) add();
 		ll best = brute(es, n, s, t);
-		Dinic old(n);
-		for (auto r : es) old.addEdge(r.a, r.b, r.c, r.rc);
-		assert(old.calc(s, t) == best);
+		int bit = scale == 1 ? 4 : 44;
+		Dinic2 scaled = d;
+		assert(scaled.calc(s, t, LLONG_MAX, bit) == best);
+		check(scaled, es, s, t, best, true);
 		Dinic2 full = d;
 		assert(full.calc(s, t) == best);
 		check(full, es, s, t, best, true);
 
 		ll lim = it % 2 ? rng() % 30 : best;
-		ll flow = d.calc(s, t, lim);
+		ll flow = d.calc(s, t, lim, bit);
 		assert(flow == min(lim, best));
 		check(d, es, s, t, flow, false);
 		flow += d.calc(s, t);
@@ -145,7 +156,7 @@ int main() {
 				}
 			}
 			check(d, es, s, t, flow, false);
-			flow += d.calc(s, t);
+			flow += d.calc(s, t, LLONG_MAX, bit);
 			assert(flow == brute(es, n, s, t));
 			assert(d.calc(s, t) == 0);
 			check(d, es, s, t, flow, true);

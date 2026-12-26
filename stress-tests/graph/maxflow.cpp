@@ -1,8 +1,7 @@
 #include "../utilities/template.h"
 
 #include "../../content/graph/PushRelabel.h"
-#include "../../content/graph/Dinic.h"
-#include "../../content/graph/EdmondsKarp.h"
+#include "../../content/graph/Dinic2.h"
 
 // Bump allocator, to speed the test up and get rid of malloc performance noise
 static char buf[1 << 23];
@@ -21,8 +20,7 @@ int main() {
 		int t = rand() % (n - 1);
 		if (t >= s) t++;
 		PushRelabel pr(n);
-		Dinic dinic(n);
-		vector<unordered_map<int, int>> ek(n);
+		Dinic2 dinic(n);
 
 		int m = rand() % 40;
 		rep(eit,0,m) {
@@ -32,20 +30,14 @@ int main() {
 			int d = rand() % 4 == 0 ? rand() % 3 + 1 : 0;
 			pr.addEdge(a, b, c, d);
 			dinic.addEdge(a, b, c, d);
-			ek[a][b] += c;
-			ek[b][a] += d;
 		}
-		auto origEk = ek;
+		auto orig = dinic.adj;
 
 		ll flow = pr.calc(s, t);
 
-		// PushRelabel matches Dinic
+		// PushRelabel matches Dinic2
 		ll dinicFlow = dinic.calc(s, t);
 		assert(flow == dinicFlow);
-
-		// PushRelabel matches EdmondsKarp
-		ll ekFlow = edmondsKarp(ek, s, t);
-		assert(flow == ekFlow);
 
 		// Conservation of flow for PushRelabel
 		vector<ll> flows(n);
@@ -58,27 +50,16 @@ int main() {
 		assert(flow == -flows[t]);
 		rep(i,0,n) if (i != s && i != t) assert(flows[i] == 0);
 
-		// Conservation of flow for Dinic
+		// Conservation of flow for Dinic2
 		vector<ll> dinicFlows(n);
-		rep(i,0,n) for(auto &e: dinic.adj[i]) {
-			assert(e.flow() <= e.oc);
-			dinicFlows[i] += e.flow();
-			dinicFlows[e.to] -= e.flow();
+		rep(i,0,n) rep(j,0,sz(orig[i])) {
+			auto& e = dinic.adj[i][j];
+			assert(e.c >= 0);
+			ll f = orig[i][j].c - e.c;
+			assert(f == dinic.adj[e.to][e.rev].c - orig[e.to][e.rev].c);
+			dinicFlows[i] += f;
 		}
 		assert(flows == dinicFlows);
-
-		// Conservation of flow for EdmondsKarp
-		vector<ll> ekFlows(n);
-		rep(i,0,n) for(auto &e: origEk[i]) {
-			int nc = ek[i][e.first];
-			assert(nc >= 0);
-			int flow = e.second - nc;
-			if (flow > 0) {
-				ekFlows[i] += flow;
-				ekFlows[e.first] -= flow;
-			}
-		}
-		assert(flows == ekFlows);
 
 		// PushRelabel computes a cut
 		ll acrossCut = 0;

@@ -45,7 +45,7 @@ void testLazy(int n, int iters) {
 		Node *a, *b, *c;
 		tie(a, b) = split(t, l);
 		tie(b, c) = split(b, r - l);
-		if (b) b->apply(x);
+		if (b) b->tag(x);
 		t = merge(merge(a, b), c);
 	};
 

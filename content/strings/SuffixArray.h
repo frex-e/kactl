@@ -25,10 +25,14 @@
  */
 #pragma once
 
+#include "../data-structures/RMQ.h"
+
 struct SuffixArray {
-	vi sa, lcp, rank, lg;
-	vector<vi> st;
-	SuffixArray(string s, int lim = 256) {
+	vi sa, lcp, rank;
+	RMQ<int> table;
+	SuffixArray(string s, int lim = 256)
+		: table((build(s, lim), lcp)) {}
+	void build(string& s, int lim) {
 		s.push_back(0); int n = sz(s), k = 0, a, b;
 		vi x(n), y(n), ws(max(n, lim));
 		rep(i,0,n) x[i] = (unsigned char)s[i];
@@ -48,21 +52,9 @@ struct SuffixArray {
 			for (k && k--, j = sa[x[i] - 1];
 					s[i + k] == s[j + k]; k++);
 		rank = x;
-		buildRMQ();
-	}
-	void buildRMQ() {
-		int n = sz(lcp);
-		lg.assign(n + 1, 0);
-		rep(i,2,n+1) lg[i] = lg[i / 2] + 1;
-		st.assign(lg[n] + 1, vi(n));
-		st[0] = lcp;
-		rep(k,1,sz(st)) rep(i,0,n - (1 << k) + 1)
-			st[k][i] = min(st[k-1][i], st[k-1][i + (1<<(k-1))]);
 	}
 	int rmq(int l, int r) { // inclusive
-		if (l > r) return INT_MAX;
-		int k = lg[r - l + 1];
-		return min(st[k][l], st[k][r - (1 << k) + 1]);
+		return l > r ? INT_MAX : table.query(l, r + 1);
 	}
 	int getLCP(int i, int j) {
 		if (i == j) return sz(sa) - 1 - i; // ignore sentinel

@@ -8,6 +8,7 @@
  *  Update and query include both endpoints of $[ql,qr]$.
  *  Queries allocate no nodes. An unsplit interval is
  *  uniform, so its max also answers partial queries.
+ *  Used by HLD.
  * Time: $O(\log n)$ amortized per operation.
  * Memory: $O(1 + k \log n)$ for $k$ updates and sets.
  * Status: stress-tested
@@ -46,7 +47,7 @@ struct SparseLazySegTree {
 		return c;
 	}
 	void update(int i, int l, int r, int ql, int qr, U u) {
-		if (qr < l || r < ql) return;
+		if (max(l, ql) > min(r, qr)) return;
 		if (ql <= l && r <= qr) return tag(i, u);
 		int c = push(i), m = l + (r - l) / 2;
 		update(c, l, m, ql, qr, u);
@@ -54,7 +55,7 @@ struct SparseLazySegTree {
 		t[i].val = op(t[c].val, t[c + 1].val);
 	}
 	void update(int ql, int qr, U u) {
-		if (ql <= qr) update(0, 0, n - 1, ql, qr, u);
+		update(0,0,n-1,ql,qr,u);
 	}
 	void set(int i, int l, int r, int p, V v) {
 		if (l == r) { t[i] = {v}; return; }
@@ -63,17 +64,15 @@ struct SparseLazySegTree {
 		else set(c + 1, m + 1, r, p, v);
 		t[i].val = op(t[c].val, t[c + 1].val);
 	}
-	void set(int p, V v) {
-		if (0 <= p && p < n) set(0, 0, n - 1, p, v);
-	}
+	void set(int p, V v) { set(0,0,n-1,p,v); }
 	V query(int i, int l, int r, int ql, int qr) {
-		if (qr < l || r < ql) return id;
+		if (max(l, ql) > min(r, qr)) return id;
 		if (!t[i].ch || (ql <= l && r <= qr)) return t[i].val;
 		int c = push(i), m = l + (r - l) / 2;
 		return op(query(c, l, m, ql, qr),
 			query(c + 1, m + 1, r, ql, qr));
 	}
 	V query(int ql, int qr) {
-		return ql > qr ? id : query(0, 0, n - 1, ql, qr);
+		return query(0,0,n-1,ql,qr);
 	}
 };

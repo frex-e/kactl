@@ -18,11 +18,9 @@
 #pragma once
 
 struct Node {
-	using V = int;
-	using U = int;
+	using V = int; using U = int;
 	using T = Node;
-	static const V id = INT_MIN;
-	static const V def = 0;
+	static const V id = INT_MIN, def = 0;
 	static const U idU = 0;
 	V op(V a, V b) { return max(a, b); }
 	V apply(U u, V v) { return v + u; }
@@ -30,52 +28,42 @@ struct Node {
 	T *lt = 0, *rt = 0;
 	V val = def;
 	U lazy = idU;
-	void tag(int, int, U u) {
-		lazy = merge(lazy, u);
-		val = apply(u, val);
+	void tag(U u) {
+		lazy = merge(lazy,u); val = apply(u,val);
 	}
-	void push(int l, int r) {
-		int mid = l + (r - l) / 2;
-		lt = new T(lt ? *lt : T());
-		rt = new T(rt ? *rt : T());
-		lt->tag(l, mid, lazy);
-		rt->tag(mid + 1, r, lazy);
-		lazy = idU;
+	T child(T* p) {
+		T t = p ? *p : T();
+		t.tag(lazy); return t;
 	}
 	T* update(int l, int r, int ql, int qr, U u) {
+		return change(l,r,ql,qr,u,0);
+	}
+	T* change(int l, int r, int ql, int qr, U u, V* v) {
 		if (qr < l || r < ql) return this;
 		T* n = new T(*this);
-		if (ql <= l && r <= qr) {
-			n->tag(l, r, u);
-			return n;
-		}
-		n->push(l, r);
-		int mid = l + (r - l) / 2;
-		n->lt = n->lt->update(l, mid, ql, qr, u);
-		n->rt = n->rt->update(mid + 1, r, ql, qr, u);
-		n->val = op(n->lt->val, n->rt->val);
-		return n;
+		n->edit(l,r,ql,qr,u,v); return n;
 	}
 	T* set(int l, int r, int i, V v) {
-		if (i < l || r < i) return this;
-		T* n = new T(*this);
-		if (l == r) { n->val = v; n->lazy = idU; return n; }
-		n->push(l, r);
-		int mid = l + (r - l) / 2;
-		if (i <= mid) n->lt = n->lt->set(l, mid, i, v);
-		else n->rt = n->rt->set(mid + 1, r, i, v);
-		n->val = op(n->lt->val, n->rt->val);
-		return n;
+		return change(l,r,i,i,idU,&v);
+	}
+	void edit(int l, int r, int a, int b, U u, V* v) {
+		if (a <= l && r <= b) {
+			if (v) val = *v, lazy = idU; // point set
+			else tag(u);
+			return;
+		}
+		int m = midpoint(l,r);
+		lt = new T(child(lt)); rt = new T(child(rt));
+		lazy = idU;
+		if (a <= m) lt->edit(l,m,a,b,u,v);
+		if (b > m) rt->edit(m+1,r,a,b,u,v);
+		val = op(lt->val,rt->val);
 	}
 	V query(int l, int r, int ql, int qr) {
 		if (qr < l || r < ql) return id;
 		if (ql <= l && r <= qr) return val;
-		int mid = l + (r - l) / 2;
-		T a = lt ? *lt : T();
-		T b = rt ? *rt : T();
-		a.tag(l, mid, lazy);
-		b.tag(mid + 1, r, lazy);
-		return op(a.query(l, mid, ql, qr),
-			b.query(mid + 1, r, ql, qr));
+		int m = midpoint(l,r);
+		return op(child(lt).query(l,m,ql,qr),
+			child(rt).query(m+1,r,ql,qr));
 	}
 };

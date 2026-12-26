@@ -23,10 +23,8 @@
 #pragma once
 
 struct EulerTourTree {
-	using V = ll;
-	using U = ll;
-	static constexpr V id = 0;
-	static constexpr V def = 0;
+	using V = ll; using U = ll;
+	static constexpr V id = 0, def = 0;
 	static constexpr U idU = 0;
 	V binop(V a, V b) { return a + b; }
 	V applyUpdate(U u, V v, int len) { return v + u * len; }
@@ -43,8 +41,7 @@ struct EulerTourTree {
 	map<pii, pii> edges;
 	mt19937 rng{712367};
 	EulerTourTree(int n) : t(n + 1) {
-		t.reserve(3*n + 1); spare.reserve(2*n);
-		t[0].c = 0;
+		t.reserve(3*n + 1); spare.reserve(2*n); t[0].c = 0;
 		rep(i,1,n+1) {
 			t[i].y = (unsigned)rng();
 			t[i].own = t[i].cnt = 1;
@@ -58,24 +55,21 @@ struct EulerTourTree {
 		t[x].lazy = mergeUpdate(t[x].lazy, u);
 	}
 	void push(int x) {
-		if (t[x].lazy == idU) return;
-		apply(t[x].l, t[x].lazy);
-		apply(t[x].r, t[x].lazy);
-		t[x].lazy = idU;
+		U u = t[x].lazy;
+		if (u == idU) return;
+		apply(t[x].l,u); apply(t[x].r,u); t[x].lazy = idU;
 	}
-	void pull(int x) {
-		int l = t[x].l, r = t[x].r;
-		t[x].c = 1 + t[l].c + t[r].c;
-		t[x].cnt = t[x].own + t[l].cnt + t[r].cnt;
-		t[x].agg = binop(binop(t[l].agg, t[x].val),
-			t[r].agg);
+	int pull(int x) {
+		auto& a = t[x];
+		int l = a.l, r = a.r;
+		a.c = 1 + t[l].c + t[r].c;
+		a.cnt = a.own + t[l].cnt + t[r].cnt;
+		a.agg = binop(binop(t[l].agg,a.val),t[r].agg);
 		if (l) t[l].p = x;
 		if (r) t[r].p = x;
-	}
-	int root(int x) {
-		while (t[x].p) x = t[x].p;
 		return x;
 	}
+	int root(int x) { while (t[x].p) x = t[x].p; return x; }
 	int rank(int x) {
 		int k = t[t[x].l].c;
 		for (int p; (p = t[x].p); x = p)
@@ -83,35 +77,24 @@ struct EulerTourTree {
 		return k;
 	}
 	int merge(int a, int b) {
-		if (!a || !b) {
-			int x = a + b;
-			if (x) t[x].p = 0;
-			return x;
-		}
-		if (t[a].y < t[b].y) {
-			push(b);
-			t[b].l = merge(a, t[b].l);
-			pull(b); t[b].p = 0; return b;
-		}
-		push(a);
-		t[a].r = merge(t[a].r, b);
-		pull(a); t[a].p = 0; return a;
+		if (!a || !b) { t[a+b].p = 0; return a+b; }
+		int x = t[a].y < t[b].y ? b : a;
+		push(x); t[x].p = 0;
+		if (x == a) t[a].r = merge(t[a].r,b);
+		else t[b].l = merge(a,t[b].l);
+		return pull(x);
 	}
 	pii split(int x, int k) { // First k tokens go left.
-		if (!x) return {0, 0};
+		if (!x) return {};
 		push(x);
-		int a, b;
-		if (t[t[x].l].c >= k) {
-			tie(a, b) = split(t[x].l, k);
-			t[x].l = b; b = x;
+		int a, b, m = t[t[x].l].c;
+		if (k <= m) {
+			tie(a,t[x].l) = split(t[x].l,k); b = x;
 		} else {
-			tie(a, b) = split(t[x].r, k-t[t[x].l].c-1);
-			t[x].r = a; a = x;
+			tie(t[x].r,b) = split(t[x].r,k-m-1); a = x;
 		}
-		pull(x);
-		if (a) t[a].p = 0;
-		if (b) t[b].p = 0;
-		return {a, b};
+		t[a].p = t[b].p = 0;
+		pull(x); return {a,b};
 	}
 	int rotate(int x) { // Start the cyclic tour at x.
 		auto [a, b] = split(root(x), rank(x));
@@ -121,8 +104,7 @@ struct EulerTourTree {
 		int x;
 		if (spare.empty()) x = sz(t), t.emplace_back();
 		else x = spare.back(), spare.pop_back();
-		t[x] = Node{}; t[x].y = (unsigned)rng();
-		return x;
+		t[x] = Node{}; t[x].y = (unsigned)rng(); return x;
 	}
 	bool connected(int u, int v) {
 		return root(u + 1) == root(v + 1);
@@ -149,9 +131,7 @@ struct EulerTourTree {
 		push(x);
 	}
 	void set(int u, V val) {
-		int x = u + 1;
-		expose(x);
-		t[x].val = val;
+		int x = u+1; expose(x); t[x].val = val;
 		for (; x; x = t[x].p) pull(x);
 	}
 	V get(int u) { expose(u + 1); return t[u + 1].val; }
@@ -159,7 +139,5 @@ struct EulerTourTree {
 		apply(root(u + 1), upd);
 	}
 	V componentQuery(int u) { return t[root(u+1)].agg; }
-	int componentSize(int u) {
-		return t[root(u+1)].cnt;
-	}
+	int componentSize(int u) { return t[root(u+1)].cnt; }
 };

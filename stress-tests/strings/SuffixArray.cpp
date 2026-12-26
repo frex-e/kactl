@@ -78,7 +78,10 @@ void test(const string& s, int alpha = 255) {
 		assert(lcp == sa.lcp);
 	}
 
+	assert(sa.rmq(1, 0) == INT_MAX);
+	assert(sa.rmq(0, sz(s)) == 0);
 	rep(i,0,sz(sa.sa)) {
+		assert(sa.rmq(i, i) == lcp[i]);
 		assert(sa.rank[sa.sa[i]] == i);
 		assert(sa.sa[sa.rank[i]] == i);
 	}

@@ -29,9 +29,9 @@ Compile/test scripts prefer `g++-15` via [doc/scripts/cxx.sh](../doc/scripts/cxx
 
 **Lazy segment tree.** [content/data-structures/LazySegmentTree.h](../content/data-structures/LazySegmentTree.h) is `LazyUpdateTree`, not upstream’s pointer `Node` with range `set`/`add`. Bounds are **inclusive on both sides**. Range `update`, point `set`, range `query`. Default op is range add + range max; customize `V`/`U`/`op`/`apply`/`merge`.
 
-**HLD.** [content/graph/HLD.h](../content/graph/HLD.h) uses `LazyUpdateTree`. Internal `process` still talks in half-open `[l, r)` then converts with `r - 1` for `tree.update` / `tree.query`. Do not “simplify” those calls back to half-open, and do not call a removed `tree->set` API. Subtree query is already inclusive: `pos[v] + VALS_EDGES` .. `pos[v] + siz[v] - 1`.
+**HLD.** [content/graph/HLD.h](../content/graph/HLD.h) uses `SparseLazySegTree`. Internal `process` still talks in half-open `[l, r)` then converts with `r - 1` for `tree.update` / `tree.query`. Do not “simplify” those calls back to half-open, and do not call a removed `tree->set` API. Subtree query is already inclusive: `pos[v] + VALS_EDGES` .. `pos[v] + siz[v] - 1`.
 
-**Suffix array.** Same SA/LCP algorithm as upstream, plus rank, RMQ, `getLCP`, `cmpSubstr`. Construction and substring comparisons use unsigned byte order. Stress test covers the extras and nonzero bytes through 255.
+**Suffix array.** Same SA/LCP algorithm as upstream, plus rank, shared `RMQ.h` over LCP, `getLCP`, `cmpSubstr`. Construction and substring comparisons use unsigned byte order. Stress test covers the extras and nonzero bytes through 255.
 
 **Offline dynamic connectivity.** [content/data-structures/OfflineDynamicConnectivity.h](../content/data-structures/OfflineDynamicConnectivity.h) is sequential: `toggle(u, v)` adds or deletes an undirected edge, `query()` records a component-count snapshot, `ans()` returns answers. Only `query()` advances time; times (including `add(l,r,e)` bounds) are zero-based query indices. $q$ is an upper bound on the number of `query` calls.
 
@@ -48,7 +48,7 @@ When porting an upstream patch, rebase it onto these APIs rather than overwritin
 | File | What |
 |---|---|
 | `content/data-structures/CartesianTree.h` | linear min Cartesian tree; parent/left/right indices, leftmost tie-breaking |
-| `content/data-structures/SparseLazySegmentTree.h` | web-only sparse variant of LazyUpdateTree with inclusive ranges and allocation-free queries |
+| `content/data-structures/SparseLazySegmentTree.h` | PDF and web sparse variant of LazyUpdateTree with inclusive ranges and allocation-free queries |
 | `content/data-structures/Rope.h` | GNU rope API reference: editable sequences, shared snapshots, substring and concatenation |
 | `content/data-structures/WaveletTree.h` | static range kth, countLess, and value-range count; compressed signed int values, half-open bounds, 64-bit thresholds |
 | `content/contest/Random.h` | RNG + random ints / shuffle / odd hash bases |
@@ -59,7 +59,7 @@ When porting an upstream patch, rebase it onto these APIs rather than overwritin
 | `content/number-theory/LinearSieve.h` | linear sieve + least prime factor (kept alongside Eratosthenes) |
 | `content/number-theory/Mobius.h` | Möbius sieve (formulas stay in `chapter.tex`) |
 | `content/numerical/RREF.h` | rectangular reduced row echelon form |
-| `content/numerical/XORBasis.h` | incremental unsigned XOR basis (kept alongside `SolveLinearBinary.h`) |
+| `content/numerical/XORBasis.h` | incremental unsigned XOR basis with optional RREF loop. `SolveLinearBinary.h` is web-only. |
 | `content/numerical/QuadRoots.h` | stable real quadratic roots (from cactl / cp-geo) |
 | `content/numerical/Lagrange.h` | modular Lagrange evaluation from consecutive samples; template prime modulus, signed query indices |
 | `content/various/MemoryUsage.h` | `getrusage` peak RSS (lifetime, not current) |
@@ -67,19 +67,16 @@ When porting an upstream patch, rebase it onto these APIs rather than overwritin
 | `content/geometry/HalfplaneIntersection.h` | half-plane intersection (left of $s\to e$) |
 | `content/graph/Centroid.h` | centroid decomposition |
 | `content/graph/Reroot.h` | two-pass rerooting DP; vertex/edge hooks, prefix/suffix child exclusion, and distance-sum example |
-| `content/graph/Dinic2.h` | cactl Dinic without scaling; blocking-flow DFS, dead-end pruning, flow limits, constructor/addEdge/leftOfMinCut API, correct self-loop pairs; kept alongside Dinic |
-| `content/various/EulerTourTree.h` | treap Euler tours: link/cut/connectivity, generic point set/get and lazy component update/query/size; recycled edge tokens |
+| `content/graph/Dinic2.h` | cactl Dinic with optional capacity scaling; blocking-flow DFS, dead-end pruning, flow limits, constructor/addEdge/leftOfMinCut API, correct self-loop pairs; replaces Dinic.h |
+| `content/various/EulerTourTree.h` | web-only treap Euler tours: link/cut/connectivity, generic point set/get and lazy component update/query/size; recycled edge tokens |
 | `content/various/PersistentSegmentTree.h` | persistent implicit lazy tree with point set; moved from data structures |
 | `content/data-structures/OfflineDynamicConnectivity.h` | D\&C on time + rollback DSU (toggle/query/ans) |
 | `content/data-structures/StaticRangeQuery.h` | disjoint sparse table, any associative op |
-| `content/various/SparseSegmentTree2d.h` | online sparse 2D tree: point assignment, half-open rectangle queries, customizable commutative aggregate |
-| `content/various/LinkCutTree.h` | moved from graph; one `LinkCut` struct with editable aggregate and lazy hooks (default add+sum), including tag shift/reversal for directed, position-dependent updates |
-| `content/data-structures/MonotonicMap.h` | prefix/suffix min/max with insertions (monotonic map) |
+| `content/various/SparseSegmentTree2d.h` | web-only sparse 2D tree with online point assignment, half-open rectangle queries and a customizable commutative aggregate |
+| `content/various/LinkCutTree.h` | web-only, moved from graph; one `LinkCut` struct with editable aggregate and lazy hooks (default add+sum), including tag shift/reversal for directed, position-dependent updates |
 | `content/graph/Blossom.h` | Gabow--Edmonds matching (ei1333 / LC), 0-indexed |
 | `content/graph/DominatorTree.h` | Lengauer--Tarjan dominator tree (from cactl / Benq); runtime $n$, ctor takes adj+root |
-| `content/graph/SteinerTree.h` | Dreyfus--Wagner Steiner tree; Library Checker `correct.cpp` rewrite; cost + edge indices |
-| `content/graph/Yen.h` | k shortest simple paths; compact kmyk adaptation for directed/undirected graphs without parallel edges; costs + vertex sequences |
-| `content/number-theory/FloorBlocks.h` | $\lfloor n/i\rfloor$ blocks |
+| `content/graph/SteinerTree.h` | web-only Dreyfus--Wagner Steiner tree; Library Checker `correct.cpp` rewrite; cost + edge indices |
 | `content/number-theory/PrimitiveRoot.h` | order of $a$ mod prime $p$, plus smallest primitive root |
 
 Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, flow demands / lower bounds, 12-fold way, matching (Kőnig, path cover, Dilworth).
@@ -90,12 +87,15 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 |---|---|
 | `content/contest/template.cpp` | `pb` / `fr` / `sc`; dropped `cin.exceptions` |
 | `content/contest/.vimrc` | personal settings; kept KACTL `:Hash` |
-| `content/data-structures/LazySegmentTree.h` | KACTL pointer `Node` (range set+add) → `LazyUpdateTree` (inclusive, generic `op` / lazy, point set) |
-| `content/strings/SuffixArray.h` | unsigned byte order; same SA/LCP algorithm, plus rank, RMQ, `getLCP`, `cmpSubstr` |
+| `content/data-structures/Matrix.h` | Removed the fixed-size square matrix snippet |
+| `content/graph/BinaryLifting.h` | Removed binary lifting. The LCA stress test checks against parent walks. |
+| `content/numerical/Simplex.h` | Removed the linear programming solver |
+| `content/data-structures/LazySegmentTree.h` | KACTL pointer `Node` (range set+add) → web-only `LazyUpdateTree` (inclusive, generic `op` / lazy, point set) |
+| `content/strings/SuffixArray.h` | unsigned byte order; same SA/LCP algorithm, plus rank, shared `RMQ.h` over LCP, `getLCP`, `cmpSubstr` |
 | `content/geometry/ClosestPair.h` | Alex Li / algorithm-anthology divide-and-conquer closest pair (GPL-2.0), adapted to complex doubles; squared-difference strip checks |
 | `content/geometry/Point.h` | double complex point preamble (`pp`), free predicates, explicit lexicographic comparator |
 
-**Deleted behaviour:** KACTL’s lazy tree (`Node` with `set`/`add`, half-open, bump allocator). HLD now uses `LazyUpdateTree`.
+**Deleted behaviour:** KACTL’s lazy tree (`Node` with `set`/`add`, half-open, bump allocator). HLD now uses `SparseLazySegTree`.
 
 ## Modified
 
@@ -112,15 +112,15 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 | `content/graph/MinimumVertexCover.h` | Uses Hopcroft–Karp for bipartite matching. |
 | `content/data-structures/HashMap.h` | shared `chash` for PBDS and standard `unordered_map`, with optional per-run randomization |
 | `content/data-structures/Treap.h` | generic aggregate and lazy update; defaults to range add/sum |
-| `content/graph/HLD.h` | uses `LazyUpdateTree`; converts half-open HLD ranges to inclusive `[l, r-1]` |
-| `content/various/DivideAndConquerDP.h` | callable `partitionDP(N, K, C)` for exactly K nonempty segments with half-open costs; rolling layers and initialization included |
-| `content/graph/chapter.tex` | Johnson’s notes; Yen; Dinic; centroid; demands / lower bounds; blossom; dominator tree; Steiner tree; Kőnig / path cover / Dilworth |
+| `content/graph/HLD.h` | uses `SparseLazySegTree`; converts half-open HLD ranges to inclusive `[l, r-1]` |
+| `content/graph/GomoryHu.h` | Uses Dinic2. PushRelabel is web-only and EdmondsKarp was removed. |
+| `content/graph/chapter.tex` | Johnson’s notes; Dinic; centroid; demands / lower bounds; blossom; dominator tree; Steiner tree; Kőnig / path cover / Dilworth |
 | `content/combinatorial/chapter.tex` | 12-fold way table (balls/bins / functions $[n]\to[k]$) |
-| `content/number-theory/chapter.tex` | Möbius; linear sieve; moduli; highly composite; floor blocks; primitive roots |
+| `content/number-theory/chapter.tex` | Möbius; linear sieve; moduli; highly composite; primitive roots |
 | `content/contest/chapter.tex` | Random |
 | `content/various/chapter.tex` | tree snippets and min-plus convolution directly in Various; builtins, pragmas, memory |
-| `content/data-structures/chapter.tex` | trees / Li Chao / trie / persistent / dyncon / static RQ / monotonic map |
-| `content/numerical/chapter.tex` | RREF, XOR basis, QuadRoots, MatrixInverse-mod; Fourier → Convolutions |
+| `content/data-structures/chapter.tex` | trees / Li Chao / trie / persistent / dyncon / static RQ |
+| `content/numerical/chapter.tex` | RREF, XOR basis, QuadRoots. RREF covers real inversion and uniquely determined variables. SolveLinear, MatrixInverse-mod and Tridiagonal are web-only. Fourier → Convolutions |
 | `content/strings/chapter.tex` | `Hashing-codeforces.h` is online only. The PDF retains `Hashing.h`. |
 | `content/geometry/chapter.tex` | half-plane intersection; remaining upstream snippets in the PDF (`LineProjectionReflection`, `CircleLine`, `PolygonUnion`, `ManhattanMST`, `DelaunayTriangulation`); geometry is last before appendix |
 | `content/geometry/*.h` | double coordinates and free predicates; `arg` macro removed |
@@ -134,7 +134,7 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 | `content/geometry/PolygonUnion.h` | common origin avoids translation-induced cancellation in union areas |
 | `content/strings/MinRotation.h` | unsigned byte comparisons, matching standard string lexicographic order |
 | `content/strings/Hashing.h`, `Hashing-codeforces.h` | hash unsigned bytes consistently in whole-string, interval, and rolling-window APIs, including nul and bytes above 127 |
-| `content/math/chapter.tex`, `content/combinatorial/chapter.tex` | corrected normal means/independence, column-stochastic Markov formulas and convergence, power sums, and Stirling table |
+| `content/math/chapter.tex`, `content/combinatorial/chapter.tex` | corrected normal means/independence, power sums, and Stirling table |
 | geometry figure captions | same glued 15mm minipages as upstream (with their `\vspace`); text width is `\linewidth-15mm` instead of `75mm` so they fit the printable-margin columns |
 
 ## Tests
@@ -151,10 +151,10 @@ Also in chapter text (no new `.h`): Johnson’s algorithm, extra bit builtins, f
 
 - `stress-tests/data-structures/LazySegmentTree.cpp` rewritten for `LazyUpdateTree`
 - `stress-tests/graph/HLD.cpp` no longer calls `tree->set` (defaults are 0)
-- `stress-tests/graph/Dinic2.cpp`: brute min-cut and Dinic comparisons, residual pairs and conservation, self-loops, reverse/parallel edges, flow limits, capacity edits, and 64-bit capacities
+- `stress-tests/graph/Dinic2.cpp`: scaled and unscaled flow against brute min-cut, residual pairs and conservation, self-loops, reverse/parallel edges, flow limits, capacity edits, and 64-bit capacities
 - `stress-tests/various/LinkCutTree.cpp` covers link/cut connectivity plus path sum/add, point set, and rooted LCA
 - `stress-tests/various/LinkCutTreeHooks.cpp` checks noncommutative weighted path aggregates and position-dependent affine tags against a naive forest, including reversed updates, assignment/composition, rerooting, link/cut, point set, and LCA
-- New stress tests: LiChao, MonotonicCHT, BinaryTrie, XORBasis, RREF, QuadRoots, LinearSieve, Mobius, HalfplaneIntersection, Centroid, PersistentSegmentTree, FloorBlocks, OfflineDynamicConnectivity, StaticRangeQuery, MonotonicMap, Blossom, DominatorTree, SteinerTree, PrimitiveRoot, Yen
+- New stress tests: LiChao, MonotonicCHT, BinaryTrie, XORBasis, RREF, QuadRoots, LinearSieve, Mobius, HalfplaneIntersection, Centroid, PersistentSegmentTree, OfflineDynamicConnectivity, StaticRangeQuery, Blossom, DominatorTree, SteinerTree, PrimitiveRoot
 - `stress-tests/strings/SuffixArray.cpp` also checks rank, `getLCP`, and `cmpSubstr`, including nonzero bytes through 255 and bounded substring comparisons
 
 - Geometry stress tests use complex coordinates; `ComplexGeometry`, `Angle`, and `kdTree` cover primitives, integer precision, floating hulls, cross-header use, rotations, transformations, and nearest-neighbor queries.

@@ -37,7 +37,7 @@ struct WaveletTree {
 	}
 	void build(const vi& a, int v, int lo, int hi) {
 		if (hi-lo <= 1) return;
-		int m = lo + (hi-lo)/2;
+		int m = midpoint(lo,hi);
 		vi c[2];
 		b[v].resize(sz(a) + 1);
 		rep(i,0,sz(a)) {
@@ -48,35 +48,28 @@ struct WaveletTree {
 		build(c[0], 2*v, lo, m);
 		build(c[1], 2*v+1, m, hi);
 	}
-	int kth(int l, int r, int k) const {
-		assert(0 <= l && l <= r && r <= n);
-		assert(0 <= k && k < r-l);
-		int v = 1, lo = 0, hi = sz(vals);
-		while (hi-lo > 1) {
-			int m = lo + (hi-lo)/2, lb = b[v][l], rb = b[v][r];
-			if (k < rb-lb) {
-				l = lb; r = rb; hi = m; v *= 2;
-			} else {
-				k -= rb-lb; l -= lb; r -= rb;
-				lo = m; v = 2*v+1;
-			}
-		}
-		return vals[lo];
-	}
-	int countLess(int l, int r, ll x) const {
+	int walk(int l, int r, int k, ll x) const {
 		assert(0 <= l && l <= r && r <= n);
 		if (l == r) return 0;
 		int v = 1, lo = 0, hi = sz(vals), ans = 0;
+		bool kth = k >= 0;
 		while (hi-lo > 1) {
-			int m = lo + (hi-lo)/2, lb = b[v][l], rb = b[v][r];
-			if (x <= vals[m]) {
-				l = lb; r = rb; hi = m; v *= 2;
+			int m = midpoint(lo,hi), a = b[v][l], d = b[v][r];
+			if (kth ? k < d-a : x <= vals[m]) {
+				l = a; r = d; hi = m; v *= 2;
 			} else {
-				ans += rb-lb; l -= lb; r -= rb;
-				lo = m; v = 2*v+1;
+				if (kth) k -= d-a;
+				ans += d-a; l -= a; r -= d; lo = m; v = 2*v+1;
 			}
 		}
-		return ans + (vals[lo] < x ? r-l : 0);
+		return kth ? vals[lo] : ans + (vals[lo] < x ? r-l : 0);
+	}
+	int kth(int l, int r, int k) const {
+		assert(0 <= k && k < r-l);
+		return walk(l,r,k,0);
+	}
+	int countLess(int l, int r, ll x) const {
+		return walk(l,r,-1,x);
 	}
 	int count(int l, int r, ll lo, ll hi) const {
 		assert(lo <= hi);

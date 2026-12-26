@@ -2,7 +2,6 @@
 #include "../utilities/genTree.h"
 
 #include "../../content/graph/LCA.h"
-#include "../../content/graph/BinaryLifting.h"
 #include "../../content/data-structures/RMQ.h"
 
 namespace old {
@@ -65,16 +64,17 @@ void test_n(int n, int num) {
 		}
 		vector<int> par(n), depth(n);
 		getPars(tree, 0, 0, 0, par, depth);
-		vector<vi> tbl = treeJump(par);
 		LCA new_lca(tree);
 		old::LCA old_lca(oldTree);
 		for (int i=0; i<100; i++) {
 			int a = rand()%n, b = rand()%n;
-			int binLca = lca(tbl, depth, a, b);
 			int newLca = new_lca.lca(a,b);
 			int oldLca = old_lca.query(a,b);
 			assert(oldLca == newLca);
-			assert(binLca == newLca);
+			while (depth[a] > depth[b]) a = par[a];
+			while (depth[b] > depth[a]) b = par[b];
+			while (a != b) a = par[a], b = par[b];
+			assert(a == newLca);
 		}
 	}
 }

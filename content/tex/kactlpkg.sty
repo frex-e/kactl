@@ -4,11 +4,15 @@
 
 \usepackage[utf8]{inputenc}             % Encoding UTF-8
 \usepackage{listings}                   % Source code listings
-\usepackage[a4paper,landscape,hmargin={1.0cm,1.0cm},vmargin={1.5cm,0.8cm}]{geometry}
+% Account for the running header when computing the printable height.
+\usepackage[a4paper,landscape,hmargin=1cm,vmargin={1.25cm,0.8cm},
+            headheight=25pt,headsep=5pt]{geometry}
 \usepackage{multicol}                   % Split page in multiple columns
 % Do not stretch inter-snippet glue to equalize column height; leftover
 % space stays at the bottom of the column instead of after each listing.
 \raggedcolumns
+% Allow breaks before headings without rewarding an early column break.
+\@secpenalty=0
 \usepackage{fancyhdr}                   % Fancy headers
 \usepackage{amsbsy, amssymb, amsmath}   % Enable math symbols
 \usepackage{tocloft}                    % Custom Table of Contents
@@ -63,8 +67,11 @@
 	\def\@unilogo{#3}
 }
 
+% Keep the 7pt glyphs and tighten the default 8pt line spacing.
+\newcommand{\kactl@codefont}{\fontsize{7}{7.3}\selectfont\ttfamily}
+
 \newcommand{\enablecolors}{
-	\lstset{basicstyle=\footnotesize\ttfamily\color{mygreen},rulecolor=\color{mygreen}}
+	\lstset{basicstyle=\kactl@codefont\color{mygreen},rulecolor=\color{mygreen}}
 	% Keep Inconsolata; only gray it. Roman italic next to mono looked wrong,
 	% and l/1 in comments no longer matched the code.
 	\lstset{commentstyle=\color{darkgray}}
@@ -109,17 +116,15 @@
 }
 \pagestyle{fancy}
 \renewcommand{\headrulewidth}{0pt}
-\headheight 25pt
 \lhead{\@unishort}
 \chead{\kactl@pagehead}
 \rhead{\thepage}
 \lfoot{}\cfoot{}\rfoot{}
 \fancyheadoffset{0pt}
 \fancyfootoffset{0pt}
-\setlength\headsep{5pt}
 
 \renewcommand\chapter{
-	\par\myneedspace{14\baselineskip}%
+	\par\myneedspace{8\baselineskip}%
 	\global\@topnum\z@
 	\secdef
 	\@chapter
@@ -130,7 +135,6 @@
 % anchors), suppressing contents entries within the appendix columns.
 \let\kactl@appendix\appendix
 \renewcommand{\appendix}{%
-	\clearpage
 	\kactl@appendix
 	\let\addcontentsline\@gobblethree
 }
@@ -146,12 +150,12 @@
 }
 
 % Leave room for the heading and the start of the first listing.
-\renewcommand\section{\par\myneedspace{10\baselineskip}\@startsection {section}{1}{\z@}%
+\renewcommand\section{\par\myneedspace{5\baselineskip}\@startsection {section}{1}{\z@}%
                                    {-0.5ex \@plus .2ex \@minus .2ex}%
                                    {.9ex}%
                                    {\normalfont\LARGE\bfseries}}
 
-\renewcommand\subsection{\@startsection{subsection}{2}{\z@}
+\renewcommand\subsection{\par\myneedspace{4\baselineskip}\@startsection{subsection}{2}{\z@}
 	{1ex\@plus .2ex \@minus .3ex}
 	{.7ex}
 	{\normalfont\large\bfseries}}
@@ -161,10 +165,11 @@
 	{1ex \@plus .2ex}
 	{\normalfont\large\bfseries}}
 
-% Match the notebook's three columns and include the index after the appendix.
+% Short index entries fit in five columns at the usual index font size.
 \renewenvironment{theindex}{%
-	\begin{multicols}{3}
-	\small\parindent\z@\parskip\z@\@plus .3pt\relax
+	\begin{multicols}{5}
+	\renewcommand\indexspace{\par\vskip 4pt}
+	\small\raggedright\parindent\z@\parskip\z@\@plus .3pt\relax
 	\let\item\@idxitem
 }{%
 	\end{multicols}
@@ -227,16 +232,21 @@
 % basewidth=0.6em (Courier). That made ~54-character lines wrap, leaving a
 % short leftover line -- wasted vertical space at the end of snippets.
 \lstset{columns=fixed,basewidth=0.5em,keepspaces=true}
-\lstset{basicstyle=\footnotesize\ttfamily}
+\lstset{basicstyle=\kactl@codefont}
 \lstset{commentstyle=\ttfamily}
 \lstset{literate={^}{\caret}{1} {~}{\codetilde}{1} {\{}{\nicelbrace}{1} {\}}{\nicerbrace}{1}}
-\lstset{emptylines=*1}
+% Retain paragraph breaks in code with a half-line gap.
+\lstset{emptylines=*0}
+\lst@AddToHook{OnEmptyLine}{\par\vskip .5\baselineskip}
 \lstset{inputencoding=utf8}
 \lstset{aboveskip=0pt}
-\lstset{belowskip=4pt}
+\lstset{belowskip=3pt}
+% Give TeX a small amount of flexibility per code line when comparing
+% column breaks. Ragged columns absorb unused stretch at the bottom.
+\lst@AddToHook{Init}{\parskip=0pt plus .15pt minus .08pt}
 
 % Keep checklists and other literal text free of operator highlighting.
-\lstdefinelanguage{raw}{basicstyle=\footnotesize\ttfamily}
+\lstdefinelanguage{raw}{basicstyle=\kactl@codefont}
 
 \setlength{\columnseprule}{0.5pt} % Multicol separation line with
 \setlength{\columnsep}{10pt} % Multicol separation margin
@@ -283,7 +293,7 @@
 % and index entry beside the title so both follow the actual listing.
 \newcommand{\kactl@listingtitle}[1]{%
 	\protected@write\@auxout{}{\string\kactlpage{\thepage}{\lst@@caption}}%
-	{\large #1\index{#1@\texttt{#1}}\par}%
+	{\large #1\index{#1@\texttt{#1}}\par\nobreak}%
 }
 
 % Center each diagram alongside the title and fields as one unit.
@@ -302,27 +312,35 @@
 \newcommand{\kactllisting}[4][]{%
 	\par\normalfont\normalsize
 	% parskip subtracts this from the space after a section heading.
-	% Our boxed caption doesn't get the usual paragraph skip.
-	\if@nobreak\vskip\parskip\@nobreakfalse\fi
-	\penalty-100
+	% Our caption doesn't get the usual paragraph skip.
+	\if@nobreak
+		\vskip\parskip\@nobreakfalse
+	\else
+		\allowbreak
+	\fi
 	\def\kactl@fields{%
 		\kactl@withfigure{#1}{%
 			\expandafter\kactl@listingtitle\expandafter{\lst@caption}%
 			#2%
 		}%
-		\par\vspace{1pt}\noindent
+		% Keep the checksum with the start of the listing.
+		\par\myneedspace{2\baselineskip}\vspace{1pt}\noindent
 		{\tiny\strut\texttt{#3}\hfill#4\par}%
 	}%
 }
 \renewcommand{\lst@makecaption}[2]{%
-	% Keep the entire caption and the start of the code in one column.
-	\setbox\@tempboxa=\vbox{\kactl@fields}%
-	\myneedspace{\dimexpr\ht\@tempboxa+\dp\@tempboxa+2\baselineskip\relax}%
-	\box\@tempboxa\nobreak
+	% Let long descriptions flow across columns. Reserve room for the
+	% title and first lines, leaving illustrated captions in their minipages.
+	\myneedspace{3\baselineskip}%
+	\begingroup
+		\setlength{\parskip}{1.5pt}%
+		\kactl@fields
+	\endgroup
+	\nobreak
 }
 
 \newcommand{\codeheader}[2]{%
-	\par\begingroup\footnotesize\raggedright
+	\par\begingroup\footnotesize\raggedright\interlinepenalty\z@
 	\noindent\textbf{#1:} #2\par
 	\endgroup
 }

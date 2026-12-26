@@ -5,9 +5,14 @@
  * Source: me
  * Description: Partial-pivot reduced row echelon form of a
  *  (possibly rectangular) matrix. Returns \texttt{(rank, det)}.
- *  \texttt{det} is meaningful for square matrices. Use this when you
- *  need the RREF itself (rank, nullspace, row space).
- *  For $Ax=b$ or inversion, see SolveLinear / MatrixInverse.
+ *  \texttt{det} is meaningful for square matrices.
+ *  For $Ax=b$, reduce $[A \mid b]$. A pivot in the last column
+ *  means no solution. Otherwise set free variables to zero and
+ *  read pivot variables from the last column. A pivot variable
+ *  is unique iff its row has zeros in all free columns.
+ *  To invert a square $A$,
+ *  reduce $[A \mid I]$ to $[I \mid A^{-1}]$. If the left
+ *  block is not $I$, then $A$ is singular.
  * Time: $O(n^2 m)$
  * Status: stress-tested
  */

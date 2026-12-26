@@ -25,7 +25,7 @@ class TestLanguageMap(unittest.TestCase):
         self.assertEqual(self.language("techniques.txt"), ("raw", "raw"))
 
     def test_header_extension(self):
-        self.assertEqual(self.language("Dinic.h"), ("comments", "C++"))
+        self.assertEqual(self.language("Dinic2.h"), ("comments", "C++"))
 
 
 class TestStripAnnotations(unittest.TestCase):

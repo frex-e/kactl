@@ -23,13 +23,13 @@
  */
 #pragma once
 
-#include "../data-structures/LazySegmentTree.h"
+#include "../data-structures/SparseLazySegmentTree.h"
 
 template <bool VALS_EDGES> struct HLD {
 	int N, tim = 0;
 	vector<vi> adj;
 	vi par, siz, rt, pos;
-	LazyUpdateTree tree;
+	SparseLazySegTree tree;
 	HLD(vector<vi> adj_)
 		: N(sz(adj_)), adj(adj_), par(N, -1), siz(N, 1),
 		  rt(N), pos(N), tree(N) { dfsSz(0); dfsHld(0); }

@@ -7,9 +7,7 @@
  * assuming $f$ is unimodal on the interval, i.e. has only one local minimum and no local
  * maximum. Stops at interval width \texttt{eps}, or when
  * floating-point rounding prevents further subdivision.
- * Works equally well for maximization
- * with a small change in the code. See TernarySearch.h in the Various chapter for a
- * discrete version.
+ * To maximize $f$, minimize $-f$.
  *  Both a and b are included in the search domain;
  *  rounding can place samples at either endpoint.
  * Usage:

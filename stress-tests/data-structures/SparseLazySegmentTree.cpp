@@ -6,6 +6,8 @@ int main() {
 	SparseLazySegTree big(n);
 	big.update(0, n-1, -7);
 	assert(big.query(1, n-2) == -7);
+	big.update(3, 2, 5);
+	assert(big.query(3, 2) == INT_MIN);
 	assert(big.t.size() == 1);
 	big.set(n-1, -10);
 	big.update(n/2, n-1, 5);
